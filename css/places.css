@@ -1,0 +1,24 @@
+.places { display: grid; grid-template-columns: 5fr 6fr; gap: clamp(2.5rem, 6vw, 7rem); padding: clamp(5rem, 14vh, 9rem) var(--pad); background: #fff; }
+.places .duo { --fs-duo: clamp(2.75rem, 5.6vw, 6.8rem); }
+.places__list { display: grid; gap: clamp(1.6rem, 4vh, 2.8rem); }
+.place { display: grid; grid-template-columns: 1fr auto; column-gap: 2rem; align-items: baseline; }
+.place h3 { font: 800 clamp(1.6rem, 2.7vw, 2.9rem)/1.05 var(--sans); letter-spacing: -.035em; }
+.place p:last-child { grid-area: 1 / 2; font-weight: 600; font-variant-numeric: tabular-nums; }
+.place p { margin-top: .3rem; }
+.places__facts { grid-column: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; padding-top: clamp(1rem, 3vh, 2rem); }
+.places__facts dt { font-weight: 800; color: var(--red); }
+.places__facts a { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: .1em; }
+
+.footer { background: var(--red); color: #fff; overflow: clip; padding: 0 var(--pad) 1.6rem; }
+.footer::before { content: ""; display: block; height: clamp(2.4rem, 5vw, 5rem); margin: 0 calc(var(--pad) * -1); background: conic-gradient(#fff 25%, var(--red) 0 50%, #fff 0 75%, var(--red) 0) 0 0 / clamp(2.4rem, 5vw, 5rem) clamp(2.4rem, 5vw, 5rem); }
+.footer__word { font: italic 400 clamp(6.4rem, 28.5vw, 36rem)/.95 var(--script); text-align: center; letter-spacing: -.02em; margin-left: -.06em; transform: rotate(-4deg); padding: .16em 0 .12em; user-select: none; }
+.footer__row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .8rem 2rem; font-weight: 600; }
+.footer__row nav { display: flex; flex-wrap: wrap; gap: .4rem 1.8rem; }
+.footer__row a:hover { text-decoration: underline; text-underline-offset: .2em; }
+.footer :focus-visible { outline-color: #fff; }
+
+@media (max-width: 860px) {
+  .places { grid-template-columns: 1fr; }
+  .places__facts { grid-column: 1; }
+}
+@media (max-width: 480px) { .places__facts { grid-template-columns: 1fr; gap: 1.2rem; } .place { grid-template-columns: 1fr; } .place p:last-child { grid-area: auto; } }

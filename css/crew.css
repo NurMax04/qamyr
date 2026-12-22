@@ -1,0 +1,16 @@
+.crew { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); min-height: 100vh; min-height: 100lvh; color: #fff; z-index: 0; }
+/* бағандар canvas астында тұруы керек, сондықтан мәтін мен фон бөлек қабатта */
+.crew__view { position: absolute; inset: 0; pointer-events: none; }
+.mate { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: .6rem; padding: 0 clamp(1rem, 2vw, 2.4rem) clamp(2rem, 5.5vh, 4rem); text-align: center; min-height: 100vh; min-height: 100lvh; }
+.mate:focus-visible { outline-color: #fff; outline-offset: -10px; }
+.mate__name { font: italic 800 clamp(3rem, 6vw, 7rem)/.9 var(--serif); letter-spacing: -.035em; transition: transform .4s var(--ease); }
+.mate:hover .mate__name { transform: translateY(-.08em) rotate(-3deg); }
+.mate__text { max-width: 25ch; min-height: 2.8em; font-weight: 600; text-wrap: balance; }
+.mate--aisha { color: #000; }
+
+@media (max-aspect-ratio: 21/20) {
+  .crew { grid-template-columns: 1fr; }
+  .mate { min-height: 62svh; align-items: flex-start; justify-content: flex-start; text-align: left; padding: 5rem var(--pad) 2rem; }
+  .mate--bake { align-items: flex-end; text-align: right; }
+  .mate__text { max-width: 15ch; }
+}

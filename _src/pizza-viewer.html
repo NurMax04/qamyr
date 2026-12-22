@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8"><title>Пицца қарау</title>
+<style>html,body{margin:0;height:100%;background:#fff}canvas{width:100vw;height:100vh;display:block}</style>
+<canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { createStudio, blob } from '../js/scene/studio.js';
+import { Pizza, leafGeometry, leafMaterial } from '../js/scene/pizza.js';
+import * as PR from '../js/scene/props.js';
+const S = createStudio(document.getElementById('c')); const { renderer } = S, { scene, camera } = S.makeScene(); S.scene = scene;
+const pz = window.pz = new Pizza(); scene.add(pz.g); scene.add(blob(4, .4));
+window.PR = PR; window.S = S; window.THREE = THREE; window.mk = { leafGeometry, leafMaterial };
+window.look = (c, t, f) => { camera.position.set(...c); camera.lookAt(...t); if (f) { camera.fov = f; camera.updateProjectionMatrix(); } };
+const rs = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }; addEventListener('resize', rs); rs(); look([0, 6, 12], [0, .3, 0], 26);
+window.tick = []; const loop = (ms) => { pz.apply(); tick.forEach((f) => f(ms / 1000)); renderer.clear(); renderer.render(scene, camera); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+</script>

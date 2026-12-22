@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8"><title>Модель қарау</title>
+<style>html,body{margin:0;height:100%;background:#fff}canvas{width:100vw;height:100vh;display:block}</style>
+<canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { createStudio, blob } from '../js/scene/studio.js';
+import { loadChefs } from '../js/scene/chef.js';
+const q = new URLSearchParams(location.search);
+const S = createStudio(document.getElementById('c')); const { renderer } = S, { scene, camera } = S.makeScene(); S.scene = scene;
+const chefs = await loadChefs('../assets/models/'); const L = Object.values(chefs);
+const only = q.get('chef'); const xs = { aisha: -1.55, bake: 0, toqash: 1.45 };
+for (const c of L) { if (only && c.name !== only) continue; scene.add(c.root); c.p.x = only ? 0 : xs[c.name]; c.set(q.get('pose') || 'idle'); const b = blob(c.name === 'bake' ? 1 : .6, .5); b.position.x = c.p.x; scene.add(b); }
+window.chefs = chefs; window.S = S; window.THREE = THREE;
+const cam = (q.get('cam') || '0,1.45,9').split(',').map(Number), tgt = (q.get('tgt') || '0,1.35,0').split(',').map(Number);
+window.look = (c, t, f) => { camera.position.set(...c); camera.lookAt(...t); if (f) { camera.fov = f; camera.updateProjectionMatrix(); } };
+const rs = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }; addEventListener('resize', rs); rs(); look(cam, tgt, +q.get('fov') || 26);
+let pt = 0; const loop = (ms) => { if (window.stop) return; const t = ms / 1000, dt = Math.min(.05, t - pt); pt = t; for (const c of L) { c.eyeT.set(camera.position.x, camera.position.y, camera.position.z); c.peers = only ? [] : L; c.apply(dt, t); } renderer.clear(); renderer.render(scene, camera); requestAnimationFrame(loop); };
+requestAnimationFrame(loop); window.ready = 1;
+</script>
+<script src="faces.js"></script>

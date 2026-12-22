@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8"><title>Машиналарды қарау</title>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600;800&family=Piazzolla:ital,wght@1,800&display=swap" rel="stylesheet">
+<style>html,body{margin:0;height:100%;background:#fff}canvas{width:100vw;height:100vh;display:block}</style>
+<canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { createStudio } from '../js/scene/studio.js';
+import { loadCars, Traffic } from '../js/scene/cars.js';
+const S = createStudio(document.getElementById('c')); const { renderer } = S, { scene, camera } = S.makeScene({ size: 9 }); S.scene = scene;
+await Promise.all(['800 64px "Golos Text"', 'italic 800 64px Piazzolla'].map((f) => document.fonts.load(f, 'Нан Тa')));
+const T = new Traffic(await loadCars('../assets/models/')); scene.add(T.g); T.frame(1, 1); Object.assign(window, { T, S, THREE });
+/** view([индекстер], [камера], fov) */
+window.view = async (name, idx, cam = [4.5, 2.2, 7], tgt = [0, .7, 0], fov = 26, w = 760, h = 460, ry = 0) => {
+  const out = document.createElement('canvas'); out.width = w * Math.min(idx.length, 2); out.height = h * Math.ceil(idx.length / 2); const x = out.getContext('2d'); renderer.setSize(w, h, false); const C = new THREE.PerspectiveCamera(fov, w / h, .1, 60); C.position.set(...cam); C.lookAt(...tgt); T.dash.visible = false;
+  idx.forEach((i, k) => { T.cars.forEach((c, j) => { c.visible = j === i; c.position.set(0, 0, 0); c.rotation.y = ry; }); renderer.setClearColor(0xffffff, 1); renderer.clear(); renderer.render(scene, C); x.drawImage(renderer.domElement, (k % 2) * w, Math.floor(k / 2) * h, w, h); });
+  const b = await new Promise((r) => out.toBlob(r, 'image/jpeg', .9)); return (await fetch('http://127.0.0.1:5299/' + name, { method: 'POST', body: b })).status;
+};
+window.ready = 1;
+</script>

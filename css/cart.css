@@ -1,0 +1,26 @@
+.cart { position: fixed; inset: 0 0 0 auto; width: min(30rem, 100vw); max-width: none; height: 100dvh; max-height: none; border: 0; padding: 1.6rem clamp(1.25rem, 3vw, 2.2rem) calc(1.6rem + env(safe-area-inset-bottom)); background: #fff; color: var(--ink); overscroll-behavior: contain; }
+.cart[open] { display: flex; flex-direction: column; animation: slide .42s var(--ease); }
+.cart.is-closing { animation: slide .22s ease-in reverse forwards; }
+.cart::backdrop { background: rgb(0 0 0 / .45); animation: fade .3s; }
+@keyframes slide { from { transform: translateX(100%); } }
+@keyframes fade { from { opacity: 0; } }
+.cart__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.4rem; }
+.cart__head h2 { font: 800 2.4rem/1 var(--sans); letter-spacing: -.04em; }
+.cart__close { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; margin-right: -.6rem; border-radius: 50%; transition: background .2s, transform .35s var(--ease); }
+.cart__close:hover { background: var(--flour); transform: rotate(90deg); }
+.cart__list { flex: 1; overflow: auto; display: grid; align-content: start; gap: 1.5rem; }
+.line { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.line__name { font: italic 800 1.7rem/1.05 var(--serif); letter-spacing: -.02em; word-spacing: .12em; color: var(--red); }
+.line__meta { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.qty { display: flex; align-items: center; background: var(--flour); border-radius: 99px; }
+.qty button { width: 2.75rem; height: 2.75rem; font-size: 1.35rem; font-weight: 600; border-radius: 50%; }
+.qty button:hover { background: #e9e0d0; }
+.qty b { min-width: 1.4em; text-align: center; font-variant-numeric: tabular-nums; }
+.cart__empty { flex: 1; display: grid; align-content: center; justify-items: start; gap: 2rem; }
+.cart__empty .duo { --fs-duo: 3.2rem; }
+.cart__foot { padding-top: 1.4rem; }
+.cart__sum { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.25rem; font-weight: 600; }
+.cart__sum b { font-size: 1.9rem; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.cart__note { margin: .3rem 0 1.2rem; }
+.cart__foot .cta { width: 100%; justify-content: center; }
+@media (prefers-reduced-motion: reduce) { .cart[open], .cart.is-closing, .cart::backdrop { animation: none; } }

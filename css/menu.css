@@ -1,0 +1,37 @@
+.menu { position: relative; display: grid; align-content: center; gap: clamp(1.4rem, 3.4vh, 2.6rem); min-height: 100vh; min-height: 100lvh; padding: 6.5rem var(--pad) 3.5rem; }
+.menu__view { position: absolute; inset: 0 0 0 40%; cursor: grab; touch-action: pan-y; }
+.menu__view.is-drag { cursor: grabbing; }
+.menu__list, .menu__info { position: relative; z-index: 1; width: fit-content; max-width: 46vw; }
+
+/* Атау: таңдалмағаны қара гротеск, таңдалғаны қызыл курсив */
+.dish { display: block; width: fit-content; cursor: pointer; }
+.dish input { position: absolute; opacity: 0; pointer-events: none; }
+.dish__name { display: grid; font: 800 clamp(2.1rem, min(5vw, 8.6vh), 5.6rem)/1.06 var(--sans); letter-spacing: -.045em; }
+/* әріп қорабы жолдан биік: көрші атаудың басуын ұстап қалмасын */
+.dish__name i { pointer-events: none; grid-area: 1 / 1; font-style: normal; transition: opacity .18s, transform .45s var(--ease); transform-origin: 0 80%; }
+.dish__name i + i { font: italic 800 1.08em/.98 var(--serif); letter-spacing: -.035em; word-spacing: .14em; color: var(--red); opacity: 0; transform: translateX(-.25em) rotate(-5deg); }
+.dish input:checked + .dish__name i { opacity: 0; transform: translateX(.2em); }
+.dish input:checked + .dish__name i + i { opacity: 1; transform: translateX(.22em); }
+.dish:hover input:not(:checked) + .dish__name i:first-child { transform: translateX(.18em); }
+.dish input:focus-visible + .dish__name { outline: 3px solid var(--red); outline-offset: 2px; border-radius: 8px; }
+
+.menu__desc { max-width: 34ch; min-height: 2.8em; font-weight: 600; text-wrap: balance; }
+.menu__buy { display: flex; flex-wrap: wrap; align-items: center; gap: 1.2rem 1.8rem; margin-top: 1.4rem; }
+.sizes { display: flex; align-items: center; gap: .3rem; }
+.sizes input { position: absolute; opacity: 0; }
+.sizes span { display: grid; place-items: center; min-height: 3rem; padding: 0 1.1em; border-radius: 99px; font-weight: 600; cursor: pointer; transition: background .2s, color .2s; }
+.sizes label:hover span { background: var(--flour); }
+.sizes input:checked + span { background: var(--ink); color: #fff; }
+.sizes input:focus-visible + span { outline: 3px solid var(--red); outline-offset: 3px; }
+#price { font-variant-numeric: tabular-nums; }
+
+@media (max-aspect-ratio: 21/20) {
+  .menu { align-content: start; padding: 5.2rem var(--pad) 2rem; min-height: 100vh; min-height: 100lvh; }
+  .menu__list, .menu__info { max-width: none; width: auto; }
+  .menu__view { inset: 38% 0 30%; }
+  .dish__name { font-size: clamp(1.9rem, min(9.4vw, 5.4vh), 4rem); }
+  .menu__info { position: absolute; inset: auto var(--pad) calc(1.6rem + env(safe-area-inset-bottom)); }
+  .menu__buy .cta { flex: 1; justify-content: space-between; }
+  .menu__buy { gap: .8rem 1rem; margin-top: .9rem; }
+  .sizes span { padding: 0 .8em; }
+}

@@ -5,6 +5,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { createStudio } from './scene/studio.js';
 import { loadChefs } from './scene/chef.js';
 import { loadCars } from './scene/cars.js';
+import { loadSauce } from './scene/pour.js';
 import { Story, STEPS, END } from './story.js';
 import { Menu } from './menu.js';
 import { Crew } from './crew.js';
@@ -26,7 +27,7 @@ async function start() {
   const studio = createStudio($('gl'), { mobile }), { renderer } = studio;
   const main = studio.makeScene(); Object.assign(studio, main);
   const [chefs, makeCar] = await Promise.all([
-    loadChefs('assets/models/', (k) => pct(k * .8)), loadCars('assets/models/'),
+    loadChefs('assets/models/', (k) => pct(k * .8)), loadCars('assets/models/'), loadSauce('assets/models/'),
     Promise.race([Promise.all(['64px Molle', '800 64px "Golos Text"', 'italic 800 64px Piazzolla'].map((f) => document.fonts.load(f, 'Qamyr Қамыр'))), new Promise((r) => setTimeout(r, 4000))]),
   ]);
   pct(.86); await new Promise((r) => setTimeout(r, 30));

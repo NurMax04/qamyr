@@ -1,10 +1,9 @@
-// Реквизит: шөміш, ағып тұрған соус, от, ұшқын, қорап, «серф» қалақша.
+// Реквизит: шөміш, от, ұшқын, қорап, «серф» қалақша.
 import * as THREE from 'three';
 import { NOISE } from './materials.js';
 import { rng, sst } from './pizza.js';
 
 const L2 = (a) => a.map((p) => new THREE.Vector2(...p));
-const sauceMat = () => new THREE.MeshPhysicalMaterial({ color: '#c01f0c', roughness: .22, clearcoat: 1, clearcoatRoughness: .12 });
 
 export function ladle() {
   const g = new THREE.Group();
@@ -13,20 +12,11 @@ export function ladle() {
   prof.push([.955, .03], [.965, .055], [.935, .055]);
   for (let i = 22; i >= 0; i--) { const a = i / 22 * Math.PI * .5; prof.push([Math.sin(a) * .89, -Math.cos(a) * .665]); }
   const bowl = new THREE.Mesh(new THREE.LatheGeometry(L2(prof), 56), steel);
-  const c = new THREE.CatmullRomCurve3([[.86, -.02, 0], [1.02, .45, 0], [1.25, 1.5, 0], [1.6, 3.2, 0], [1.95, 4.9, 0], [2.18, 5.35, 0], [2.42, 5.2, 0], [2.38, 4.9, 0]].map((p) => new THREE.Vector3(...p)));
-  const h = new THREE.Mesh(new THREE.TubeGeometry(c, 60, .075, 14), steel); h.scale.z = 1.7;
-  const fill = new THREE.Mesh(new THREE.CircleGeometry(.84, 40).rotateX(-Math.PI / 2), sauceMat()); fill.position.y = -.10; fill.name = 'fill';
-  [bowl, h, fill].forEach((m) => { m.castShadow = true; m.receiveShadow = true; g.add(m); });
-  g.userData.fill = fill; return g;
-}
-
-/** Соус ағыны: жоғарыдан төмен қарай жіңішкеріп, сәл толқиды. */
-export function stream() {
-  const geo = new THREE.CylinderGeometry(.15, .085, 1, 18, 40, false); geo.translate(0, -.5, 0);
-  const m = sauceMat(), U = { uT: { value: 0 } };
-  m.onBeforeCompile = (s) => { s.uniforms.uT = U.uT; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-    { float k = -position.y; transformed.x += sin(k*7. - uT*9.)*.022*k + .30*exp(-k*22.); transformed.z += cos(k*6. - uT*8.)*.018*k; transformed.xz *= 1. + .14*sin(k*15. - uT*16.); transformed.xz *= 1. + .9*smoothstep(.93,1.,k); }`); };
-  const o = new THREE.Mesh(geo, m); o.castShadow = true; o.userData.U = U; return o;
+  const handle = (pts) => { const h = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p, 0))), 60, .075, 14), steel); h.scale.z = 1.7; return h; };
+  const long = handle([[.86, -.02], [1.02, .45], [1.25, 1.5], [1.6, 3.2], [1.95, 4.9], [2.18, 5.35], [2.42, 5.2], [2.38, 4.9]]), short = handle([[.86, -.02], [1.0, .42], [1.14, 1.05], [1.28, 1.66], [1.40, 1.98], [1.58, 1.94], [1.58, 1.72]]);
+  [bowl, long, short].forEach((m) => { m.castShadow = true; m.receiveShadow = true; g.add(m); });
+  g.userData.portrait = (on) => { long.visible = !on; short.visible = on; }; g.userData.portrait(false); // телефонда ұзын сап тақырыпты жауып қалады
+  return g;
 }
 
 /* ── от ── */

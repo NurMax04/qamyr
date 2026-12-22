@@ -8,6 +8,7 @@ import { flat } from './scene/chef.js';
 import { Pizza, leafGeometry, leafMaterial, pepperoniGeometry, pepperoniMaterial, topY, clamp, sst } from './scene/pizza.js';
 import * as PR from './scene/props.js';
 import { Traffic } from './scene/cars.js';
+import { Pour, sauceData } from './scene/pour.js';
 
 gsap.registerPlugin(ScrollTrigger);
 export const END = 31, VH = 52;
@@ -24,7 +25,7 @@ const ACTS = {
     [18.55, 19.35, 'dazed'], [19.4, 20.3, 'gape'], [20.4, 20.62, 'pump'], [20.72, 21.6, 'swim'], [22.0, 23.35, 'posePic'], [24.0, 27.2, 'strain'], [27.95, 28.75, 'sniff'], [28.8, 99, 'bacio']],
   bake: [[-1, .55, 'proud'], [1.42, 2.7, 'swim'], [3.25, 3.8, 'smug'], [5.05, 5.6, 'dizzy'], [6.2, 8.35, 'beckon'], [8.85, 9.65, 'gape'], [9.7, 10.95, 'cold'], [11.1, 12.55, 'boast'], [13.05, 13.2, 'dizzy'],
     [18.7, 19.45, 'dazed'], [19.5, 20.3, 'gape'], [20.45, 20.62, 'pump'], [20.74, 21.6, 'swim'], [22.0, 23.35, 'wipe'], [24.0, 27.2, 'strain'], [28.0, 28.85, 'sniff'], [28.9, 99, 'mamma']],
-  toqash: [[-1, .55, 'hatfix'], [1.42, 2.7, 'swim'], [3.25, 3.85, 'dizzy'], [4.05, 4.85, 'gape'], [4.92, 5.55, 'swim'], [5.7, 6.3, 'pump'], [6.73, 8.25, 'surf'], [8.35, 8.75, 'pump'], [8.95, 10.9, 'hopCatch'], [11.15, 11.7, 'gape'], [11.75, 12.5, 'cower'], [12.9, 13.2, 'pump'],
+  toqash: [[-1, .55, 'hatfix'], [1.42, 2.7, 'swim'], [3.25, 3.85, 'dizzy'], [4.05, 4.85, 'gape'], [4.92, 5.55, 'swim'], [5.7, 6.3, 'pump'], [6.88, 8.25, 'surf'], [8.35, 8.75, 'pump'], [8.95, 10.9, 'hopCatch'], [11.15, 11.7, 'gape'], [11.75, 12.5, 'cower'], [12.9, 13.2, 'pump'],
     [18, 20.3, 'glide'], [20.4, 20.62, 'pump'], [20.7, 21.7, 'swim'], [22.1, 23.4, 'legs'], [24.2, 27.1, 'captain'], [27.2, 27.65, 'swim'], [28.05, 28.95, 'sniff'], [29.0, 99, 'guancia']],
 };
 const HAT = { aisha: [.02, .74, -.02], bake: [.02, .44, 0], toqash: [.05, .33, -.02] }; // түтін шығатын жер
@@ -35,8 +36,8 @@ export class Story {
     this.studio = studio; this.chefs = chefs; this.roots = Object.values(chefs).map((c) => c.root); this.scene = studio.scene; this.mobile = mobile;
     const { aisha: A, bake: B, toqash: T } = chefs;
     this.cam = { d: 11.2, el: 3, az: 0, tx: 0, ty: 1.5, tz: 0, sx: .19, sy: 0, w: 4.4, py: .10 };
-    this.s = { light: 1, bg: 0, fire: 0, puff1: 0, puff2: 0, puff3: 0, pzx: 0, pzy: 11, pzz: .5, pzr: 0, pzt: 0, pzf: 0, pzs: 1, carry: 0, cars: 0, lx: 6, ly: 9.6, lr: 0, st: 0, stx: 0, stz: 0,
-      surf: 0, surfA: 0, board: 0, leaf: 0, ly2: 9, lw: 0, face: 0, box: 0, boxx: 16, boxy: 0, boxs: 1, boxt: 0, boxf: 0, ride: 0, steam: 0, puff4: 0, lid: -1.95, shadow: 0 };
+    this.s = { light: 1, bg: 0, fire: 0, puff1: 0, puff2: 0, puff3: 0, pzx: 0, pzy: 11, pzz: .5, pzr: 0, pzt: 0, pzf: 0, pzs: 1, carry: 0, cars: 0, lk: 0, lr: 0,
+      surf: 0, board: 0, leaf: 0, ly2: 9, lw: 0, face: 0, box: 0, boxx: 16, boxy: 0, boxs: 1, boxt: 0, boxf: 0, ride: 0, steam: 0, puff4: 0, lid: -1.95, shadow: 0 };
 
     const w = this.world = new THREE.Group(); this.scene.add(w);
     this.pz = new Pizza({ low: mobile }); w.add(this.pz.g);
@@ -46,7 +47,7 @@ export class Story {
     this.smoke = [A, B, T].map((c, i) => { const m = PR.smoke(.13 + i * .37); m.userData.c = c; w.add(m); return m; });
     this.puffs = [PR.puffs(40), PR.puffs(52), PR.puffs(40, '#ddd0ba'), PR.puffs(34, '#e2d8c8')]; w.add(...this.puffs);
     this.steam = [[-1.0, .5], [.25, -.5], [1.15, .45], [-.2, 1.1]].map(([x, z], i) => { const m = PR.smoke(.21 + i * .43, [1, .985, .96], 1.7, 2.7); m.userData.o = [x, z, .8 + (i % 2) * .25]; w.add(m); return m; }); // пиццадан шыққан бу
-    this.ladle = PR.ladle(); this.stream = PR.stream(); this.board = PR.board(); w.add(this.ladle, this.stream, this.board);
+    this.ladle = PR.ladle(); this.pour = new Pour(this.ladle, topY); this.board = PR.board(); this.bp = new THREE.Vector3(1.95, .2, .15); w.add(this.ladle, this.pour.g, this.board);
     this.leaf = new THREE.Mesh(leafGeometry(2.3, .70, .42), leafMaterial()); this.leaf.castShadow = this.leaf.receiveShadow = true; w.add(this.leaf);
     this.fire = PR.fire(); w.add(this.fire);
     this.glow = studio.glow; this.glow2 = studio.glow2;
@@ -112,15 +113,13 @@ export class Story {
     pose(B, 'idle', 5.72, .3); go(B, { rx: 0, y: .9 }, 5.7, .22, 'power2.out'); go(B, { y: topY(1.6), x: .15, z: -1.65 }, 5.92, .22, 'power2.in'); squash(B, 6.14); go(B, { look: .4 }, 6, .2);
     to(cam, { el: 17, d: 15.4, ty: 1.35, sx: .195 }, 5.7, .8);
     pose(A, 'point', 5.95, .25, { uR: [.55, .75, .5], fR: [.35, .82, .45], hy: .55, hx: -.25 }); go(A, { ry: .45 }, 5.95, .3);
-    to(s, { lx: 1.35, ly: 3.55 }, 5.85, .45, 'power3.out'); to(s, { lr: .62 }, 6.3, .25); to(s, { st: 1 }, 6.42, .16, 'power2.in');
-    to(P, { sauce: .34 }, 6.55, .3, 'power1.out'); to(P, { sauce: 1 }, 6.85, 1.35, 'power1.inOut');
-    to(s, { lx: 2.1, stx: .7, ly: 3.7 }, 6.9, .4, 'sine.inOut'); to(s, { lx: .4, stx: -.9 }, 7.3, .5, 'sine.inOut'); to(s, { lx: 1.3, stx: 0 }, 7.8, .35, 'sine.inOut');
+    // ағынның жолы мен жайылуы симуляциядан алынады (_src/sauce.py), мұнда тек шөміштің келуі мен еңкеюі
+    const D = sauceData(); to(s, { lk: 1 }, 5.85, .5, 'power3.out'); to(s, { lr: .24 }, 6.22, .22, 'sine.inOut'); to(s, { lr: .86 }, 6.44, 1.70, 'none'); to(s, { lr: .10 }, 8.18, .28, 'power2.out'); to(s, { lk: 0 }, 8.46, .42, 'power2.in');
+    to(P, { sauce: 1 }, D.t0, (D.K - 1) * D.dt, 'none');
     // Тоқаш серфинг
-    to(s, { board: 1 }, 6.35, .2, 'back.out(2)'); jump(T, 6.35, .38, 1.3, .52); tl.set(s, { surf: 1 }, 6.73); pose(T, 'brace', 6.6, .2);
-    to(s, { surfA: 1 }, 6.73, 1.5, 'sine.inOut'); go(T, { flap: .35 }, 6.8, .2);
+    to(s, { board: 1 }, 6.35, .2, 'back.out(2)'); jump(T, 6.42, .46, .95, .5, 0, 0); tl.set(s, { surf: 1 }, 6.88); pose(T, 'brace', 6.6, .2); squash(T, 6.88, .82); go(T, { flap: .35 }, 6.95, .2);
     pose(B, 'idle', 6.6, .25);
-    to(s, { st: 0 }, 8.12, .14, 'power2.out'); to(s, { lr: 0 }, 8.16, .2); to(s, { lx: 7, ly: 9.5 }, 8.28, .45, 'power2.in');
-    tl.set(s, { surf: 0 }, 8.25); to(s, { board: 0 }, 8.36, .2, 'back.in(2)'); go(T, { flap: 0 }, 8.25, .1);
+    const off = D.at(8.25 - D.lag); tl.set(T.p, { x: off[0], z: off[1], y: .48 }, 8.24); tl.set(s, { surf: 0 }, 8.25); to(s, { board: 0 }, 8.36, .2, 'back.in(2)'); go(T, { flap: 0 }, 8.25, .1);
     pose(T, 'cheer', 8.25, .16); jump(T, 8.25, .42, 1.5, topY(1.9) + .04, 1.95, .35); go(T, { ry: -.3, rz: 0 }, 8.25, .3); squash(T, 8.67);
 
     /* ── 4. Ірімшік қары ── */
@@ -251,22 +250,24 @@ export class Story {
     const q = 1 / Math.sqrt(s.pzs), bs = t > 21.4 ? s.boxs : 1; g.scale.set(q * bs, s.pzs * bs * (t > 23 ? .86 : 1), q * bs); if (t > 23) g.position.y = .10 * bs; this.pz.apply();
     // Тоқаш серфте
     const keep = () => { const { x, y, z, ry, rz } = T.p; this.keep = { x, y, z, ry, rz }; };
-    if (s.surf > .5) { keep(); const a = s.surfA * TAU, r = 1.95 - .30 * Math.sin(s.surfA * Math.PI); const x = Math.cos(a) * r, z = Math.sin(a) * r * .95 + .1; T.p.x = x; T.p.z = z; T.p.y = .50 + Math.sin(time * 5) * .03; T.p.ry = -.3 + Math.sin(a) * .7; T.p.rz = Math.sin(time * 3.2) * .10; this.bx = x; this.bz = z; this.ba = -a - Math.PI / 2; }
-    else if (t < 6.8) { this.bx = 1.95; this.bz = .15; this.ba = -1.4; }
-    this.board.visible = s.board > .01; this.board.position.set(this.bx ?? 1.9, .36 + (T.p.y - .5) * (s.surf > .5 ? 1 : 0), this.bz ?? 0); this.board.rotation.set(T.p.rz * .8, this.ba ?? 0, 0); this.board.scale.setScalar(Math.max(s.board, .001) * 1.05);
+    const D = sauceData(), F = this.pz.sauce.userData.field, top = (x, z) => topY(Math.hypot(x, z)) + F.sample(x, z), bp = this.bp;
+    if (s.surf > .5) { // тақтай жаңа төгілген соустың бетімен жүреді: биіктігі мен еңісі сол беттен алынады
+      keep(); const q = D.at(t - D.lag), v = D.vel(t - D.lag), l = Math.hypot(...v) || 1, vx = v[0] / l, vz = v[1] / l, k = sst(.4, 2, l), a = top(q[0] + vx * .4, q[1] + vz * .4), b = top(q[0] - vx * .4, q[1] - vz * .4), y = (a + b + top(...q)) / 3;
+      bp.set(q[0], y + .035 + Math.sin(time * 4.3) * .012, q[1]); this.ba = k > .01 ? Math.atan2(-vz, vx) : this.ba ?? 0; this.bt = THREE.MathUtils.clamp((a - b) / .8, -.35, .35) + .05 * k; T.p.x = q[0]; T.p.z = q[1]; T.p.y = bp.y + .14; T.p.ry = vx * .75; T.p.rz = Math.sin(time * 3.2) * .08 - vx * .10 * k;
+    } else if (t < 6.89) { bp.set(T.p.x, Math.max(T.p.y - .14, .19), T.p.z); this.ba = -.2; this.bt = 0; }
+    this.board.visible = s.board > .01; this.board.position.copy(bp); this.board.rotation.set(T.p.rz * .6 * s.surf, this.ba ?? 0, this.bt ?? 0, 'YZX'); this.board.scale.setScalar(Math.max(s.board, .001) * 1.05);
     // қорап: көтергенде тербеледі, Тоқаш үстінде отырады
     this.box.visible = s.box > 0; this.box.position.set(s.boxx, s.boxy + bob, 0); this.box.scale.setScalar(s.boxs); this.box.rotation.set(s.boxf + Math.sin(time * 6.1) * .008 * s.carry, 0, s.boxt + Math.sin(time * 7.5) * .018 * s.carry); this.box.userData.lid.rotation.x = s.lid;
     if (s.ride > 0) { keep(); const k = s.ride, L = THREE.MathUtils.lerp; this.box.updateMatrix(); _v.set(1.35, .985, 1.45).applyMatrix4(this.box.matrix); T.p.x = L(T.p.x, _v.x, k); T.p.y = L(T.p.y, _v.y, k) + Math.sin(k * Math.PI) * 1.1; T.p.z = L(T.p.z, _v.z, k); T.p.rz = s.boxt * k; }
+    if (this.pour.imp.z > .1) for (const k of [A, B]) if (Math.sin(time * 1.1 + k.phase * 2) > -.5) k.eyeT.copy(this.pour.imp).setY(.3); // ағынға қарап тұрады
     if (t > 27.9) for (const k of [A, B, T]) if (Math.sin(time * .9 + k.phase * 2) > -.45) k.eyeT.set(s.boxx, .6, .4); // пиццадан көз алмайды
 
     for (const k of [A, B, T]) { k.act = null; for (const [a, b, n] of ACTS[k.name]) if (t >= a && t < b) k.act = n; k.apply(dt, time); }
     for (const m of this.smoke) { const k = m.userData.c, on = t > 17.9 && k.p.vis > .5 ? k.p.soot * L * (t < 23.3 ? 1 : 0) : 0; if (on > .02) { k.bones.hat.updateWorldMatrix(true, false); k.bones.hat.localToWorld(_v.set(...HAT[k.name])); } m.userData.set(_v, on, time, k.p.scale); }
 
     // шөміш пен соус
-    this.ladle.visible = s.ly < 9.2; this.ladle.position.set(s.lx, s.ly, 0); this.ladle.rotation.z = s.lr; this.ladle.userData.fill.visible = t < 8.1;
-    const lip = _v.set(-.94, .02, 0).applyAxisAngle(_z, s.lr).add(this.ladle.position);
-    this.stream.visible = s.st > .02; const end = t < 7 ? s.st : 1; this.stream.position.set(lip.x - .05, lip.y - (t > 8 ? (1 - s.st) * (lip.y - .3) : 0), 0);
-    this.stream.scale.set(1, Math.max((lip.y - .25) * (t > 8 ? s.st : end), .01), 1); this.stream.userData.U.uT.value = time;
+    this.ladle.userData.portrait(W / H < 1.05);
+    this.pour.frame(t, time, this.pz.sauce.userData, { tilt: s.lr, k: s.lk, lipY: 3.78, away: t < 7.3 ? [6, 9.8] : [7, 9.6] });
 
     // жапырақ-парашют
     this.leaf.visible = s.leaf > 0; if (s.leaf > 0) {

@@ -2,6 +2,7 @@
 // соус, ірімшік және топпингтер бөлек қабаттар.
 import * as THREE from 'three';
 import { NOISE } from './materials.js';
+import { sauceMesh } from './pour.js';
 
 export const R = 3.3;
 const TAU = Math.PI * 2;
@@ -126,24 +127,12 @@ function doughMaterial(U) {
   return m;
 }
 
-/* ── соус ── */
 function polar(NT, NR) {
   const g = new THREE.BufferGeometry(), idx = [];
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((NT + 1) * (NR + 1) * 3), 3));
   for (let i = 0; i < NR; i++) for (let j = 0; j < NT; j++) { const a = i * (NT + 1) + j, b = a + 1, c = a + NT + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
   g.setIndex(idx); g.userData = { NT, NR }; return g;
 }
-export function layMat(U, { color, rough, coat, frag = '', bump = '0.', roughG = '' }) {
-  const m = new THREE.MeshPhysicalMaterial({ color, roughness: rough, clearcoat: coat, clearcoatRoughness: .16, envMapIntensity: .62, specularIntensity: .5 });
-  m.onBeforeCompile = (s) => {
-    s.uniforms.uBake = U.uBake; s.uniforms.uMelt = U.uMelt;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vD;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvD = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vD; uniform float uBake, uMelt;\n' + NOISE)
-      .replace('#include <color_fragment>', frag).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + roughG).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal = bumpN(normal, -vViewPosition, ${bump}, 1.);`);
-  };
-  m.customProgramCacheKey = () => frag + bump + roughG; return m;
-}
-
 /* ── топпинг жаңбыры ── */
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3();
 export class Rain {
@@ -269,17 +258,7 @@ export class Pizza {
     const d = this.dough = new THREE.Mesh(doughGeometry(low ? 160 : 256, low ? 60 : 84), doughMaterial(this.U)); d.castShadow = d.receiveShadow = true; this.g.add(d);
     d.customDepthMaterial = undefined;
 
-    this.sauceGeo = polar(low ? 96 : 144, 34);
-    this.sauce = new THREE.Mesh(this.sauceGeo, layMat(this.U, { color: '#fff', rough: .34, coat: .55, // қолмен езілген Сан-Марцано: түйіршікті, ашық қызыл
-      frag: `float nn = fbm(vD*3.), pulp = vn(vD*vec3(9.,1.,9.) + 3.*nn), sw = sin(length(vD.xz)*8.5 - atan(vD.z,vD.x) + nn*3.2);
-        vec3 sc = mix(vec3(.60,.040,.008), vec3(.40,.016,.004), nn*1.25); sc *= 1. + sw*mix(.16, .09, uBake);
-        sc = mix(sc, vec3(.74,.115,.018), smoothstep(.55,.80,pulp)*.42); sc = mix(sc, vec3(.27,.010,.004), smoothstep(.42,.22,pulp)*.45);
-        sc = mix(sc, vec3(.05,.09,.012), smoothstep(.900,.915,vn(vD*17.+4.))*.7);
-        float oil = smoothstep(.50,.66, fbm(vD*vec3(2.3,1.,2.3)+40.) + .05*sw)*uBake; sc = mix(sc, sc*vec3(1.12,1.75,1.3) + vec3(.035,.020,.0), oil*.7);   // зәйтүн майы
-        float dry = smoothstep(2.05,2.55,length(vD.xz)); diffuseColor.rgb = mix(sc, sc*vec3(.80,.60,.55), uBake*dry);`,
-      roughG: 'roughnessFactor = mix(roughnessFactor + .10*(vn(vD*9.)-.5), .13, oil*.85);',
-      bump: '(sin(length(vD.xz)*8.5 - atan(vD.z,vD.x) + fbm(vD*3.)*3.2)*.40*(1.-.5*uBake)+vn(vD*7.)*.5+vn(vD*vec3(15.,1.,15.))*.38)*.036' }));
-    this.sauce.receiveShadow = true; this.sauce.castShadow = false; this.g.add(this.sauce); this.sR = -1;
+    this.sauce = sauceMesh(this.U, topY, low); this.g.add(this.sauce);
 
     // фиор ди латте: шикі кесек қай жерге түссе, сол жерде ақ шалшық болып балқиды
     const rand = this.rand = rng(seed); this.low = low;
@@ -331,21 +310,6 @@ export class Pizza {
     const o = new THREE.Mesh(cg, cm); o.receiveShadow = true; o.userData.U = U; o.visible = false; return o;
   }
 
-  setSauce(r) {
-    if (Math.abs(r - this.sR) < .002) return; this.sR = r; this.sauce.visible = r > .02; if (!this.sauce.visible) return;
-    const { NT, NR } = this.sauceGeo.userData, P = this.sauceGeo.attributes.position, A = P.array, T = .055;
-    for (let j = 0; j <= NT; j++) {
-      const a = (j % NT) / NT * TAU, w = 1 + .045 * Math.sin(a * 3 + 1.2) + .03 * Math.sin(a * 5 + 4) + .018 * Math.sin(a * 11), e = Math.min(r * w, 2.555 + .03 * Math.sin(a * 7) + .015 * Math.sin(a * 16 + 1)), ca = Math.cos(a), sa = Math.sin(a);
-      for (let i = 0; i <= NR; i++) {
-        const k = 1 - (1 - i / NR) ** 1.7, q = k * e, id = (i * (NT + 1) + j) * 3, sw = Math.sin(q * 8.5 - a + 1) * .013 * sst(.05, .4, q) * sst(1, .8, k);
-        A[id] = ca * q; A[id + 2] = sa * q; A[id + 1] = topY(q) - .006 + (T * Math.sqrt(Math.max(1 - k ** 10, 0)) + sw) * sst(0, .5, r);
-      }
-    }
-    P.needsUpdate = true; this.sauceGeo.computeVertexNormals();
-    const n = this.sauceGeo.attributes.normal.array; for (let i = 0; i <= NR; i++) for (let k = 0; k < 3; k++) { const x = i * (NT + 1) * 3 + k, y = x + NT * 3; n[x] = n[y] = (n[x] + n[y]) / 2; }
-    this.sauceGeo.computeBoundingSphere();
-  }
-
   apply() {
     const p = this.p, m = this.dough.morphTargetInfluences;
     m[0] = p.ball * (1 - p.blob); m[1] = p.blob; m[2] = p.bake * (1 - p.ball) * (1 - p.blob);
@@ -353,7 +317,7 @@ export class Pizza {
     this.melt.userData.U.value = pool; this.melt.visible = pool > .01;
     if (full > .01 && !this.meltF) { this.meltF = this.makeMelt((x, z) => { const r = Math.hypot(x, z), a = Math.atan2(z, x); return (.42 + .58 * sst(.22, .52, fbm(x * 1.25 + 4, 1, z * 1.25))) * sst(2.66, 2.46, r + (fbm(Math.cos(a) * 3, 7, Math.sin(a) * 3) - .5) * .3); }, .080); this.g.add(this.meltF); }
     if (this.meltF) { this.meltF.userData.U.value = full; this.meltF.visible = full > .01; }
-    this.setSauce(p.sauce * 2.62);
+    this.sauce.userData.set(p.sauce);
     this.shreds.set(p.cheese, sst(.15, .75, p.melt), p.melt); this.chunks.set(p.chunk, sst(.35, .95, p.melt), p.melt); this.pep.set(p.pep); this.leaves.set(p.basil);
   }
 }

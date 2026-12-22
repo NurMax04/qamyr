@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { createStudio, blob } from '../js/scene/studio.js';
 import { Pizza, leafGeometry, leafMaterial } from '../js/scene/pizza.js';
 import * as PR from '../js/scene/props.js';
+import { loadSauce } from '../js/scene/pour.js';
+await loadSauce('../assets/models/');
 const S = createStudio(document.getElementById('c')); const { renderer } = S, { scene, camera } = S.makeScene(); S.scene = scene;
 const pz = window.pz = new Pizza(); scene.add(pz.g); scene.add(blob(4, .4));
 window.PR = PR; window.S = S; window.THREE = THREE; window.mk = { leafGeometry, leafMaterial };

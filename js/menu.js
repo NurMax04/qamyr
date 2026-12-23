@@ -43,11 +43,16 @@ export class Menu {
       .add(() => this.drop(next), .5);
   }
 
+  /** Пиццаны саусақпен не тышқанмен айналдыру. Көлденең тартқаны анық болғанда ғана басталады: бетті төмен айналдырғандағы қол дірілі пиццаны жұлқымайды. */
   drag() {
-    const el = this.view; let x = 0, on = false;
-    el.addEventListener('pointerdown', (e) => { on = true; x = e.clientX; el.setPointerCapture(e.pointerId); el.classList.add('is-drag'); });
-    el.addEventListener('pointermove', (e) => { if (!on) return; const d = (e.clientX - x) * .0075; x = e.clientX; this.rot += d; this.vel = d * 60; });
-    const up = () => { on = false; el.classList.remove('is-drag'); }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); this.isDrag = () => on;
+    const el = this.view; let x = 0, y = 0, down = false, on = false; this.isDrag = () => on;
+    el.addEventListener('pointerdown', (e) => { down = true; on = false; x = e.clientX; y = e.clientY; });
+    el.addEventListener('pointermove', (e) => {
+      if (!down) return; const dx = e.clientX - x;
+      if (!on) { if (Math.abs(dx) < (e.pointerType === 'mouse' ? 3 : 12) || Math.abs(dx) < Math.abs(e.clientY - y) * 1.5) return; on = true; x = e.clientX; el.setPointerCapture(e.pointerId); el.classList.add('is-drag'); return; }
+      x = e.clientX; const d = dx * .0075; this.rot += d; this.vel += (Math.max(-6, Math.min(6, d * 60)) - this.vel) * .5;
+    });
+    const up = () => { down = on = false; el.classList.remove('is-drag'); }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   }
 
   frame(dt, time, W, H, pointer) {

@@ -15,7 +15,7 @@ export class Governor {
       if (this.last != null && m > this.last * .94) this.flat++; else this.flat = 0; this.last = m; this.good = 0;
       if (this.flat >= 2 && Math.abs(m - 33.3) < 1.6) { this.target = 40; this.flat = 0; this.last = null; this.go(this.i - 3); return; }
       const want = this.ratio * Math.max(Math.sqrt(15.5 / m), .72); let i = this.i + 1; while (i < this.levels.length - 1 && this.levels[i] > want) i++;
-      if (this.now - this.upAt < 12000) this.hold = Math.min(this.hold * 2.5, 300000); // жоғарылатып көріп, үлгермесе, келесі талпынысты кейінге қалдырамыз
+      if (this.now - this.upAt < 12000) this.hold = Math.min(Math.max(this.hold * 2.5, 60000), 300000); // жоғарылатып көріп, үлгермесе, келесі талпынысты кейінге қалдырамыз: сурет жиі «жыпылықтамайды»
       this.until = this.now + this.hold; this.failed = true; this.go(i);
     } else {
       this.last = null; this.flat = 0; if (m > FAST) { this.good = 0; return; }

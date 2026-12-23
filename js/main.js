@@ -62,7 +62,8 @@ export async function start(shop, pct) {
 
   /* ── меңзер ── */
   const ptr = { x: 0, y: 0, tx: 0, ty: 0, px: 0, py: 0 };
-  addEventListener('pointermove', (e) => { ptr.tx = e.clientX / innerWidth * 2 - 1; ptr.ty = e.clientY / innerHeight * 2 - 1; }, { passive: true });
+  const view = { x: 0, y: 0, tx: 0, ty: 0 }; // камераның меңзерге ілесуі: тек тышқанмен. Саусақпен айналдырғанда сахна шайқалмауы керек, аспаздар көзімен ғана ереді (ptr)
+  addEventListener('pointermove', (e) => { ptr.tx = e.clientX / innerWidth * 2 - 1; ptr.ty = e.clientY / innerHeight * 2 - 1; if (e.pointerType !== 'touch') { view.tx = ptr.tx; view.ty = ptr.ty; } }, { passive: true });
   const ray = new THREE.Raycaster(), eye = new THREE.Vector3(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -4.2);
   addEventListener('pointerdown', (e) => {
     if (e.target.closest('a,button,input,label,dialog') || scrollY > story.trigger.end) return;
@@ -85,23 +86,26 @@ export async function start(shop, pct) {
   fit(); story.box.userData.note(true); await warm(renderer, main.scene, main.camera); story.box.userData.note(false); await warm(renderer, menu.scene, menu.camera); pct(.97);
 
   /* ── кадр ── */
-  const secMenu = $('menu'), secCrew = $('crew');
+  const secStory = $('story'), secMenu = $('menu'), secCrew = $('crew'), snap = (v) => Math.round(v * ratio + .01) / ratio; // пиксельге дәл түсіреміз: дөңгелектеуден пицца дірілдемейді
   let cTop = 0; // canvas төбесінің экрандағы орны
-  const draw = (scene, camera, top, bottom) => { const a = top - cTop, t = Math.max(0, a), b = Math.min(CH, bottom - cTop); if (b <= t) return; renderer.setViewport(0, CH - (a + H), W, H); renderer.setScissor(0, CH - b, W, b - t); renderer.setScissorTest(true); renderer.clearDepth(); renderer.render(scene, camera); };
-  /** Canvas-тың беттегі орны. off — тарихтан әрі қанша айналдырылды, v — скролл жылдамдығы (px/мс). Жүріп бара жатқан жаққа қарай көбірек қор қалдырамыз. */
-  const place = (off, v) => {
-    const lead = Math.min(Math.abs(v) * 70 + 8, 1.7 * M), up = v < 0 ? lead : 8, down = v > 0 ? lead : 8; let y = ty; const t = ty - off - M;
-    if (!off) y = 0; else if (t > -up || t + CH < H + down) y = off + Math.round(Math.sign(v) * M * .8 * Math.min(1, Math.abs(v) / .8));
+  const draw = (scene, camera, top, bottom) => { const a = snap(top - cTop), t = Math.max(0, a), b = Math.min(CH, bottom - cTop); if (b <= t) return; renderer.setViewport(0, CH - (a + H), W, H); renderer.setScissor(0, CH - b, W, b - t); renderer.setScissorTest(true); renderer.clearDepth(); renderer.render(scene, camera); };
+  /** Canvas-тың беттегі орны. off — тарихтан әрі қанша айналдырылды, v — скролл жылдамдығы (px/мс), parts — 3D тұрған жерлер, экран бойынша [төбесі, табаны].
+      Экранда көрініп тұрған (және сәлден соң көрінетін) 3D canvas-қа сыйып тұрса, оны қозғамаймыз. Сыймай қалса, жүріп бара жатқан жаққа қарай барынша алысқа қоямыз. */
+  const place = (off, v, parts) => {
+    const lead = Math.min(Math.abs(v) * 70 + 8, 1.7 * M), up = v < 0 ? lead : 8, down = v > 0 ? lead : 8; let y = ty, lo = 1e9, hi = -1e9; const t = ty - off - M;
+    for (const [a, b] of parts) { const p = Math.max(a, -up), q = Math.min(b, H + down); if (q > p) { lo = Math.min(lo, p); hi = Math.max(hi, q); } }
+    if (off < .5) y = 0; else if (hi > lo && (t > lo + 1 || t + CH < hi - 1)) y = Math.round(v < 0 ? hi - H - M + off : lo + M + off);
     if (y !== ty) { ty = y; canvas.style.transform = ty ? `translate3d(0,${ty}px,0)` : ''; } cTop = ty - off - M; return [up, down];
   };
   const top = renderer.getPixelRatio(), gov = new Governor((LITE ? [2, 1.75, 1.5, 1.3, 1.12, .96, .82, .7].map((r) => Math.min(r, top)) : [1, .87, .76, .66].map((k) => Math.max(top * k, 1))).filter((x, i, a) => !i || a[i - 1] - x > .01), (r) => { ratio = r; stale = true; });
-  let time = 0, wasLive = true, seenY = -1, still = 0, nth = 0, vel = 0; const drawn = {};
+  let time = 0, wasLive = true, seenY = null, still = 0, nth = 0, vel = 0; const drawn = {};
   const tick = (_, ms) => {
     const dt = Math.min(ms / 1000, .05); time += dt;
-    const k = 1 - Math.exp(-dt * 6); ptr.x += (ptr.tx - ptr.x) * k; ptr.y += (ptr.ty - ptr.y) * k;
-    const y = scrollY, off = Math.max(0, y - story.trigger.end); if (seenY < 0) seenY = y;
-    vel += ((y - seenY) / Math.max(ms, 4) - vel) * .5; if (y !== seenY) { seenY = y; still = 0; } else { still += ms; if (still > 120) vel = 0; } gov.frame(ms, still > 700); fit();
-    const [up, down] = place(off, vel), rm = secMenu.getBoundingClientRect(), rc = secCrew.getBoundingClientRect(), seen = (q) => q.bottom > -up && q.top < H + down;
+    const k = 1 - Math.exp(-dt * 6); for (const p of [ptr, view]) { p.x += (p.tx - p.x) * k; p.y += (p.ty - p.y) * k; }
+    // бәрі бір сәттегі rect-терден есептеледі: iPhone-да scrollY бүтін санға дөңгелектенеді де, пицца мәтінге қарағанда 1 пиксель секіріп тұрады
+    const rs = secStory.getBoundingClientRect(), rm = secMenu.getBoundingClientRect(), rc = secCrew.getBoundingClientRect(), y = -rs.top, off = Math.max(0, H - rs.bottom), port = W / H < 1.05; if (seenY === null) seenY = y;
+    vel += ((y - seenY) / Math.max(ms, 4) - vel) * .5; if (Math.abs(y - seenY) > .01) { seenY = y; still = 0; } else { still += ms; if (still > 120) vel = 0; } gov.frame(ms, still > 700); fit();
+    const [up, down] = place(off, vel, [port ? [H * .25 - off, H * .9 - off] : [-off, H - off], port ? [rm.top + H * .28, rm.top + H * .88] : [rm.top, rm.bottom], [rc.top, rc.bottom]]), seen = (q) => q.bottom > -up && q.top < H + down;
     // аспаздар бір мезетте бір ғана сахнада тұра алады: экранда көрініп тұрғанына, екеуі де көрінбесе — баратын жағына
     const inStory = off < H || (rc.top >= H && vel < 0), storyOn = inStory && off < H + up, menuOn = seen(rm), crewOn = !inStory && seen(rc);
     const live = storyOn || menuOn || crewOn; if (!live && !wasLive) return; wasLive = live;
@@ -111,9 +115,9 @@ export async function start(shop, pct) {
     if (crewOn) crew.enter(); else crew.leave(story.world);
     if (storyOn) {
       ray.setFromCamera(new THREE.Vector2(ptr.x, -ptr.y), main.camera); if (!ray.ray.intersectPlane(plane, eye)) eye.set(0, 1.5, 8); for (const c of Object.values(chefs)) c.eyeT.copy(eye);
-      story.follow(dt); story.frame(dt, time, main.camera, W, H, ptr); shade('story'); draw(main.scene, main.camera, -off, H - off);
+      story.follow(dt); story.frame(dt, time, main.camera, W, H, view); shade('story'); draw(main.scene, main.camera, -off, H - off);
     } else body.classList.remove('is-dark');
-    if (menuOn) { if (rm.top < H * .55) menu.enter(); menu.frame(dt, time, W, H, ptr); shade('menu'); draw(menu.scene, menu.camera, rm.top, rm.top + Math.max(rm.height, H)); }
+    if (menuOn) { if (rm.top < H * .55) menu.enter(); menu.frame(dt, time, W, H, view); shade('menu'); draw(menu.scene, menu.camera, rm.top, rm.top + Math.max(rm.height, H)); }
     if (crewOn) { crew.frame(dt, time, W, H, { x: ptr.x * W / 2, y: -ptr.y * H / 2 }, cTop, CH); shade('crew'); renderer.setViewport(0, 0, W, CH); const t = Math.max(0, rc.top - cTop), b = Math.min(CH, rc.bottom - cTop); if (b > t) { renderer.setScissorTest(true); renderer.setScissor(0, CH - b, W, b - t); renderer.render(crew.scene, crew.camera); } }
     const hot = crewOn && rc.top < 40 && rc.bottom > 40; if (hot !== ptr.hot) { ptr.hot = hot; body.classList.toggle('on-crew', hot); }
     window.qamyr?.after?.();

@@ -76,8 +76,10 @@ function doughMaterial(U) {
           diffuseColor.rgb = mix(raw, baked, smoothstep(0.,1., uBake*1.35 - .35*(1.-n1)));
         }`)
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectSpecular *= mix(1., .45, uBake);')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(.82, .60 + .2*n1, uBake), .93, charK*uBake); roughnessFactor = mix(roughnessFactor, .36, wet*uBake);')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = bumpN(normal, -vViewPosition, (vn(vD*11.)*.6 + vn(vD*27.)*.35 + vn(vD*70.)*.12) * mix(.012,.030,uBake) + charK*.012*uBake, 1.);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(mix(.82, .60 + .2*n1, uBake), .93, charK*uBake); roughnessFactor = mix(roughnessFactor, .48, wet*uBake);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{ float px = max(length(dFdx(vD)), length(dFdy(vD))), f2 = 1. - smoothstep(.25, .8, px*27.), f3 = 1. - smoothstep(.2, .6, px*70.); // пиксельден ұсақ бедер жыпылықтайды, сондықтан сөнеді; соус сіңген жер тегіс
+  normal = bumpN(normal, -vViewPosition, ((vn(vD*11.)*.6 + vn(vD*27.)*.35*f2 + vn(vD*70.)*.12*f3) * mix(.012,.030,uBake) + charK*.012*uBake)*(1. - .88*wet), 1.); }`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_SHEEN\nmaterial.sheenColor *= 1. - max(charK, wet)*uBake;\n#endif\nmaterial.specularColor *= 1. - charK*uBake*.6;');
   };
   return m;

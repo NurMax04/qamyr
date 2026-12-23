@@ -1,3 +1,4 @@
+.story { height: 1712vh; } /* END × VH + 100, js/story.js */
 .stage { position: fixed; inset: 0; height: 100vh; height: 100svh; pointer-events: none; will-change: transform; }
 .stage--back { z-index: 0; height: 100vh; height: 100lvh; }
 .stage--front { z-index: 3; }
@@ -30,7 +31,7 @@
 .is-dark .steps__list .is-on { color: #ff5a36; }
 
 @media (max-aspect-ratio: 21/20) {
-  .beat { top: calc(4.6rem + env(safe-area-inset-top)); max-width: calc(100vw - var(--pad) * 2); --fs-duo: clamp(2.6rem, 12.4vw, 6rem) !important; }
+  .beat { top: calc(4.6rem + env(safe-area-inset-top)); max-width: calc(100vw - var(--pad) * 2); --fs-duo: clamp(2.2rem, calc((100vw - 2 * var(--pad)) / 8.05), 6rem) !important; } /* ең ұзын жол бір қатарға сыяды */
   .beat--hero { bottom: auto; }
   .beat--hero .duo { font-size: clamp(3rem, 15vw, 7.5rem); }
   .beat[data-beat="box"], .beat[data-beat="fin"] { top: calc(4.6rem + env(safe-area-inset-top)); bottom: auto; }

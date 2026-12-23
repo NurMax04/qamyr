@@ -6,11 +6,13 @@
 нормали берутся из градиента поля, а затенение (AO) запекается в альфу цвета.
 
 Запуск:  python _src/sculpt.py          -> assets/models/chefs.bin + chefs.json
+         python _src/sculpt.py --lite   -> assets/models/chefs-m.bin + chefs-m.json (телефонға: үшбұрышы ~4 есе аз)
 Нужен только numpy.
 """
 import gzip
 import json
 import os
+import sys
 from functools import lru_cache
 from multiprocessing import Pool
 
@@ -1074,10 +1076,19 @@ def weights(n, rule, p, names):
 SKINNED = ('torso', 'legs', 'armL', 'armR', 'braidL', 'braidR')
 
 
+# Телефон нұсқасы: тор қадамын неше есе ірілету керек. Жұқа бөлшектер (кірпік, қас) аз ірілетіледі.
+LITE = dict(head=1.6, lash=1.25, brow=1.6, mustache=1.8, buttons=1.7, teeth=1.7, tongue=1.7, palm=1.75, fist=1.75, purse=1.75, point=1.75, ok=1.75, tie=1.6, braid=1.7, kerchief=1.4, apron=1.5, jacket=1.7, sleeve=1.9, shoe=1.9, hat=1.65)
+
+
+def coarse(name, lite):
+    return next((k for q, k in LITE.items() if name.startswith(q)), 1.95) if lite else 1
+
+
 def build(job):
-    n, name = job
+    n, name, lite = job
     P = parts(n)
     fn, mat, col, rule, (lo, hi), h = P[name]
+    h *= coarse(name, lite)
     v, N, Q = mesh(fn, lo, hi, h)
     # AO по всему персонажу сразу
     skip = {h + q for h in HANDS[1:] for q in 'LR'} | {'lashL', 'lashR', 'teethU', 'teethD', 'tongue'} | ({'palmL', 'palmR'} if name.startswith(HANDS[1:]) else set())
@@ -1090,6 +1101,8 @@ def build(job):
         d = np.min([f(q.copy()) for f in others], 0)
         occ += np.clip(dl - d, 0, dl) / dl * (.42, .30, .20, .14, .10)[i]
     ao = np.clip(1 - occ * .95, .62 if name.startswith(('teeth', 'tongue')) else .12, 1)
+    if lite and name in ('jacket', 'pants', 'hair'):                    # киімнің астында қалған жері сәл ішке кіреді: ірі торда үстіңгі матадан шығып тұрмайды
+        v = v - N * (.016 * sst(.50, .15, ao))[:, None]
     rgb = col(v, N) if callable(col) else np.broadcast_to(hexc(col), v.shape)
     names = [j[0] for j in skeleton(n)]
     out = dict(chef=n, name=name, mat=mat, rule=rule, v=v, n=N, q=Q, c=np.concatenate([rgb, ao[:, None]], 1))
@@ -1165,7 +1178,8 @@ class Pack:
 
 
 def main():
-    jobs = [(n, k) for n in C for k in parts(n)]
+    lite = '--lite' in sys.argv
+    jobs = [(n, k, lite) for n in C for k in parts(n)]
     with Pool(min(16, os.cpu_count())) as pool:
         res = pool.map(build, jobs, chunksize=1)
     pack, meta = Pack(), {n: dict(bones=[], parts=[]) for n in C}
@@ -1182,7 +1196,7 @@ def main():
         meta[n]['hand'] = c['hand']
     for r in res:
         meta[r['chef']]['parts'].append(pack.part(r))
-    pack.save('chefs', meta)
+    pack.save('chefs-m' if lite else 'chefs', meta)
 
 
 if __name__ == '__main__':

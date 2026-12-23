@@ -1,17 +1,35 @@
 // Материалдар: мата, тері, шаш, былғары. Бәрі MeshPhysicalMaterial-дан өседі,
 // пісірілген көлеңке (AO) мен ұсақ фактура onBeforeCompile арқылы қосылады.
 import * as THREE from 'three';
+import { LITE } from '../tier.js';
 
-export const NOISE = /* glsl */`
+/* Телефонда шу дайын 3D текстурадан алынады (bake.js, noise3): vn — бір рет, fbm — бір рет оқу. Компьютерде бұрынғыша есептеледі. */
+const tN = { value: null };
+export function setNoise(data) { const t = tN.value = new THREE.Data3DTexture(data, 64, 64, 64); t.format = THREE.RGFormat; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapNearestFilter; t.generateMipmaps = true; t.unpackAlignment = 1; t.needsUpdate = true; }
+/** NOISE қолданатын әр шейдерге текстураны жалғайды. */
+export const noiseU = (s) => { if (LITE) s.uniforms.tN = tN; return s; };
+/** Физикалық материал. Телефонда барқыт пен әлсіз лак алынып тасталады: әр жарық сайын қайта есептелетін ең қымбат бөлігі. */
+export function Phys(o) {
+  if (LITE) { const { sheen, sheenColor, sheenRoughness, clearcoat: c = 0, clearcoatRoughness: r = .2, ...q } = o; o = c >= 1 ? { ...q, clearcoat: c, clearcoatRoughness: r } : { ...q, roughness: (q.roughness ?? 1) * (1 - c * .45) + r * c * .35 }; }
+  return new THREE.MeshPhysicalMaterial(o);
+}
+
+const BUMP = /* glsl */`
+vec3 bumpN(vec3 n, vec3 vp, float h, float k){
+  vec3 sx = dFdx(vp), sy = dFdy(vp); vec3 r1 = cross(sy, n), r2 = cross(n, sx); float d = dot(sx, r1);
+  vec3 g = sign(d) * (dFdx(h) * r1 + dFdy(h) * r2); return normalize(abs(d) * n - k * g + n * 1e-10); }
+`;
+export const NOISE = LITE ? /* glsl */`
+uniform highp sampler3D tN;
+float vn(vec3 p){ vec3 i = floor(p), f = p - i; f = f*f*(3.-2.*f); return texture(tN, (i + f + .5)*.015625).r; }
+float fbm(vec3 p){ return texture(tN, p*.125 + .0078125).g; }
+` + BUMP : /* glsl */`
 float h31(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float vn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
   return mix(mix(mix(h31(i), h31(i+vec3(1,0,0)), f.x), mix(h31(i+vec3(0,1,0)), h31(i+vec3(1,1,0)), f.x), f.y),
              mix(mix(h31(i+vec3(0,0,1)), h31(i+vec3(1,0,1)), f.x), mix(h31(i+vec3(0,1,1)), h31(i+vec3(1,1,1)), f.x), f.y), f.z); }
 float fbm(vec3 p){ return vn(p)*.5 + vn(p*2.03+7.1)*.25 + vn(p*4.1+3.7)*.125 + vn(p*8.2+1.3)*.0625; }
-vec3 bumpN(vec3 n, vec3 vp, float h, float k){
-  vec3 sx = dFdx(vp), sy = dFdy(vp); vec3 r1 = cross(sy, n), r2 = cross(n, sx); float d = dot(sx, r1);
-  vec3 g = sign(d) * (dFdx(h) * r1 + dFdy(h) * r2); return normalize(abs(d) * n - k * g); }
-`;
+` + BUMP;
 
 // Әр материалға тән ұсақ фактура (биіктік өрісі)
 const DETAIL = {
@@ -54,7 +72,7 @@ const SOOT = {
     float cav = 1. - vAo, cv = (vCv - .5)*2.;
     float s = -.40 + uSoot*1.02 + cav*.70 + (n1 - .47)*1.5 + (st1 - .47)*1.35 + (st2 - .47)*.8 - max(cv, 0.)*.30;
     float dl = length((q - vec3(uEye.x*sign(q.x), uEye.yz))*vec3(1., 1.1, .7))/uEye.w;
-    float gog = smoothstep(2.05, 1.30, dl + (n1 - .47)*.9);                             // жұмулы көздің таза ізі
+    float gog = (1. - smoothstep(1.30, 2.05, dl + (n1 - .47)*.9));                             // жұмулы көздің таза ізі
     s -= gog*1.5*step(.001, uEye.w - .0005);
     s -= .62*exp(-dot((q - uMo)*vec3(9., 11., 7.), (q - uMo)*vec3(9., 11., 7.)));
     s += (gr - .5)*.30;
@@ -70,13 +88,16 @@ const SOOT = {
 };
 const SOOTY = { cloth: SOOT.fabric.replace('SBIAS', '0.'), linen: SOOT.fabric.replace('SBIAS', '-.13'), skin: SOOT.skin, hair: SOOT.hair, leather: SOOT.leather, gloss: SOOT.leather, teeth: '' };
 
+// барқыт түктің жиектегі ақшыл жарқылы (sheen орнына, телефонда)
+const FUZZ = { cloth: '.30, .285, .265', linen: '.30, .17, .13', skin: '.34, .16, .11', hair: '.13, .095, .08' };
+
 export function patchChef(m, kind) {
   m.userData.uSoot = { value: 0 }; m.userData.uEye = { value: new THREE.Vector4(0, 0, 0, 0) }; m.userData.uMo = { value: new THREE.Vector3(0, -9, 0) };
   m.onBeforeCompile = (s) => {
-    s.uniforms.uSoot = m.userData.uSoot; s.uniforms.uEye = m.userData.uEye; s.uniforms.uMo = m.userData.uMo;
+    noiseU(s); s.uniforms.uSoot = m.userData.uSoot; s.uniforms.uEye = m.userData.uEye; s.uniforms.uMo = m.userData.uMo;
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aAo, aCv; varying float vAo, vCv; varying vec3 vBp;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAo = aAo; vCv = aCv; vBp = position;');
+      .replace('#include <common>', '#include <common>\nattribute vec4 aAc; varying float vAo, vCv; varying vec3 vBp;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAo = aAc.x; vCv = aAc.y; vBp = position;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vAo, vCv; varying vec3 vBp; uniform float uSoot; uniform vec4 uEye; uniform vec3 uMo; float sootK = 0., sootH = 0., pxS = 0.;\n' + NOISE + 'float far(float f){ return 1. - smoothstep(.28, .85, f*pxS); }\n')
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -97,14 +118,15 @@ export function patchChef(m, kind) {
       .replace('#include <aomap_fragment>', `
         { vec3 ao = pow(vec3(vAo), vec3(.95, 1.12, 1.22));
           reflectedLight.indirectDiffuse *= ao; reflectedLight.indirectSpecular *= vAo * vAo;
-          reflectedLight.directDiffuse *= mix(vec3(1.), ao, .45); }`);
+          reflectedLight.directDiffuse *= mix(vec3(1.), ao, .45);
+          ${LITE && FUZZ[kind] ? `float fz = 1. - saturate(dot(geometryNormal, geometryViewDir)); reflectedLight.indirectDiffuse += vec3(${FUZZ[kind]})*fz*fz*fz*iblIrradiance*ao*(1. - sootK*.88);` : ''} }`);
   };
   m.customProgramCacheKey = () => 'chef-' + kind;
   return m;
 }
 
 export function chefMaterials() {
-  const P = (o) => new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0, ...o });
+  const P = (o) => Phys({ vertexColors: true, metalness: 0, ...o });
   return {
     cloth: patchChef(P({ roughness: .86, sheen: .5, sheenRoughness: .6, sheenColor: new THREE.Color('#fff4e6') }), 'cloth'),
     linen: patchChef(P({ roughness: .8, sheen: .55, sheenRoughness: .5, sheenColor: new THREE.Color('#ffb59a') }), 'linen'),

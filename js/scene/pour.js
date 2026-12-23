@@ -1,22 +1,17 @@
 // Соус құю. Қамырдағы соус — алдын ала есептелген тұтқыр сұйықтық симуляциясы (_src/sauce.py),
 // ал шөміштен аққан ағын мен тамшылар осында, кадр сайын есептеледі.
 import * as THREE from 'three';
-import { loadPack } from './chef.js';
-import { NOISE } from './materials.js';
+import { NOISE, noiseU, Phys } from './materials.js';
+import { bake, url } from '../bake.js';
+import { TAU, clamp, sst } from './bake.js';
 
-const TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), sst = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const hash = (n) => { const s = Math.sin(n * 127.1 + 3.7) * 43758.5453; return s - Math.floor(s); };
-/** Тор баспалдағын тегістейді (3×3 биномиал сүзгі). */
-function blur(h, N) { const a = new Float32Array(h.length), b = new Float32Array(h.length); for (let i = N; i < h.length - N; i++) a[i] = (h[i - N] + 2 * h[i] + h[i + N]) / 4; for (let i = N + 1; i < h.length - N - 1; i++) b[i] = (a[i - 1] + 2 * a[i] + a[i + 1]) / 4; return b; }
 let D = null; // симуляция деректері: барлық пиццаға ортақ
 
 export async function loadSauce(base) {
-  const [m, buf] = await loadPack(base + 'sauce'), n = m.N * m.N, L = n * m.K, by = new Uint8Array(buf, m.h, L * 2), H = [], dn = (m.N / 2) ** 2, db = new Int8Array(buf, m.d, dn * m.K), DY = [];
-  let prev = new Int16Array(n), pd = new Int16Array(dn);
-  for (let k = 0; k < m.K; k++) { const q = new Int16Array(n), h = new Float32Array(n); for (let i = 0; i < n; i++) { const o = k * n + i; q[i] = prev[i] + (by[o] | by[L + o] << 8); h[i] = q[i] * m.q; } H.push(blur(h, m.N)); prev = q; const d = new Int16Array(dn); for (let i = 0; i < dn; i++) d[i] = pd[i] + db[k * dn + i]; DY.push(d); pd = d; }
-  const P = m.n * 2 * m.K, pb = new Uint8Array(buf, m.p, P * 2), tr = new Float32Array(P); for (let i = 0; i < P; i++) tr[i] = ((pb[i] | pb[P + i] << 8) << 16 >> 16) / 2000; // түйірлер: [түйір][x,z][кадр]
+  const m = await bake('sauce', [url(base + 'sauce')], { lane: 1 });
   const at = (t) => { const [t0, dt] = m.pathT, k = clamp((t - t0) / dt, 0, m.path.length - 1.001), i = k | 0, f = k - i, a = m.path[i], b = m.path[i + 1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
-  D = { ...m, H, DY, tr, at, vel: (t) => { const a = at(t - .012), b = at(t + .012); return [(b[0] - a[0]) / .024, (b[1] - a[1]) / .024]; } };
+  D = { ...m, at, vel: (t) => { const a = at(t - .012), b = at(t + .012); return [(b[0] - a[0]) / .024, (b[1] - a[1]) / .024]; } };
   return D;
 }
 
@@ -45,18 +40,18 @@ export class SauceField {
 
 /** Қамыр үстіндегі соус торы. topY(r) — қамырдың биіктігі. */
 export function sauceMesh(U, topY, low) {
-  const NT = low ? 132 : 216, NR = low ? 46 : 78, RM = 2.74, V = (NT + 1) * (NR + 1), pos = new Float32Array(V * 3), sl = new Float32Array(V), idx = [];
+  const NT = low ? 116 : 216, NR = low ? 42 : 78, RM = 2.74, V = (NT + 1) * (NR + 1), pos = new Float32Array(V * 3), sl = new Float32Array(V), idx = [];
   for (let i = 0; i <= NR; i++) for (let j = 0; j <= NT; j++) { const r = i / NR * RM, a = j / NT * TAU, k = i * (NT + 1) + j; pos.set([Math.cos(a) * r, topY(r) - .004, Math.sin(a) * r], k * 3); sl[k] = (topY(r + .01) - topY(r - .01)) / .02; if (i < NR && j < NT) idx.push(k, k + 1, k + NT + 1, k + 1, k + NT + 2, k + NT + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(V * 3).map((_, i) => +(i % 3 === 1)), 3)); g.setAttribute('aSl', new THREE.BufferAttribute(sl, 1)); g.setIndex(idx);
   const F = new SauceField(), W = { tS: { value: F.tex }, tD: { value: F.dye }, uImp: { value: new THREE.Vector4() }, uStill: { value: 1 }, uBake: U.uBake };
-  const m = new THREE.MeshPhysicalMaterial({ color: '#fff', roughness: .34, clearcoat: .55, clearcoatRoughness: .14, envMapIntensity: .60, specularIntensity: .45, transparent: true });
+  const m = Phys({ color: '#fff', roughness: .34, clearcoat: .55, clearcoatRoughness: .14, envMapIntensity: .60, specularIntensity: .45, transparent: true });
   const LIVE = /* glsl */`uniform sampler2D tS, tD; uniform vec4 uImp;
     vec2 suv(vec2 p){ return (vec2(p.y, p.x) + ${D.R.toFixed(3)})/${(2 * D.R).toFixed(3)}*${((D.N - 1) / D.N).toFixed(6)} + ${(.5 / D.N).toFixed(6)}; }
     float live(vec2 p){ // ағын түскен жер: үйме, шиыршық және шеңбер толқын
-      vec2 q = p - uImp.xy; float d = length(q), a = atan(q.y, q.x); if (uImp.z < .001 || d > 1.6) return 0.;
+      vec2 q = p - uImp.xy; float d = length(q), a = atan(q.y, q.x + 1e-5); if (uImp.z < .001 || d > 1.6) return 0.;
       return uImp.z*(.085*exp(-d*d*34.) + .034*exp(-(d-.115)*(d-.115)*260.)*(.5 + .5*cos(a - uImp.w*11.)) + .0085*exp(-d*2.4)*sin(d*30. - uImp.w*12.)*smoothstep(.10,.26,d)); }`;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, W);
+    Object.assign(noiseU(s).uniforms, W);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float aSl; varying vec3 vD, vTx, vTy, vTz; varying vec2 vB;\n${LIVE}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         { float h = texture2D(tS, suv(position.xz)).r; transformed.y += h + live(position.xz)*smoothstep(0.,.03,h) - (h < .001 ? .03 : 0.); vD = position; float r = max(length(position.xz), 1e-4); vB = position.xz/r*aSl; vTx = normalMatrix*vec3(1.,0.,0.); vTy = normalMatrix*vec3(0.,1.,0.); vTz = normalMatrix*vec3(0.,0.,1.); }`);
@@ -65,7 +60,7 @@ export function sauceMesh(U, topY, low) {
         vec4 S = texture2D(tS, suv(vD.xz)); float hh = S.r, dye = texture2D(tD, suv(vD.xz)).r*1.02 - .5; if (hh < .0015) discard;
         float nn = fbm(vD*3.), pulp = vn(vD*vec3(9.,1.,9.) + 3.*nn), still = mix(.30, 1., uStill);
         vec3 sc = mix(vec3(.60,.040,.008), vec3(.40,.016,.004), .5 + (nn*1.25 - .5)*still); sc *= 1. + dye*mix(.42, .26, uStill);
-        sc = mix(sc, vec3(.74,.115,.018), smoothstep(.55,.80,pulp)*.42*still); sc = mix(sc, vec3(.27,.010,.004), smoothstep(.42,.22,pulp)*.45*still);
+        sc = mix(sc, vec3(.74,.115,.018), smoothstep(.55,.80,pulp)*.42*still); sc = mix(sc, vec3(.27,.010,.004), (1. - smoothstep(.22, .42,pulp))*.45*still);
         sc = mix(sc, vec3(.05,.09,.012), smoothstep(.900,.915,vn(vD*17.+4.))*.7*uStill);
         sc = mix(sc*vec3(1.35,2.3,2.2) + vec3(.05,.012,.0), sc, smoothstep(.004,.050,hh));                                    // жұқа жері ашық, мөлдірлеу
         oil = smoothstep(.50,.66, fbm(vD*vec3(2.3,1.,2.3)+40.) + .10*dye)*uBake; sc = mix(sc, sc*vec3(1.12,1.75,1.3) + vec3(.035,.020,.0), oil*.7);   // зәйтүн майы
@@ -75,13 +70,13 @@ export function sauceMesh(U, topY, low) {
         { const float e = .010; float k = smoothstep(0.,.03,hh); vec2 lv = vec2(live(vD.xz + vec2(e,0.)) - live(vD.xz - vec2(e,0.)), live(vD.xz + vec2(0.,e)) - live(vD.xz - vec2(0.,e)))/(2.*e)*k; vec2 gr = S.gb + vB + lv; normal = normalize(vTy - gr.x*vTx - gr.y*vTz); }`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = bumpN(normal, -vViewPosition, (vn(vD*7.)*.5 + vn(vD*vec3(15.,1.,15.))*.38)*.036*mix(.22, 1., uStill), 1.);')
       .replace('#include <clearcoat_normal_fragment_begin>', '#ifdef USE_CLEARCOAT\nvec3 clearcoatNormal = normal;\n#endif')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat *= mix(1., .42 + .5*oil, uStill); material.specularColor *= mix(1., .7, uStill);'); // тұрып қалған соус аздап күңгірттенеді
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= mix(1., .42 + .5*oil, uStill);\n#endif\nmaterial.specularColor *= mix(1., .7, uStill);'); // тұрып қалған соус аздап күңгірттенеді
   };
   m.customProgramCacheKey = () => 'sauce';
   const o = new THREE.Mesh(g, m); o.receiveShadow = true; o.frustumCulled = false; o.visible = false;
 
   // езілген қызанақ түйірлері ағынмен бірге жылжиды
-  const bits = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshPhysicalMaterial({ roughness: .34, clearcoat: .5, clearcoatRoughness: .2, envMapIntensity: .6 }), D.n), c = new THREE.Color(); bits.frustumCulled = false; bits.receiveShadow = true;
+  const bits = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, low ? 0 : 1), Phys({ roughness: .34, clearcoat: .5, clearcoatRoughness: .2, envMapIntensity: .6 }), D.n), c = new THREE.Color(); bits.frustumCulled = false; bits.receiveShadow = true;
   for (let i = 0; i < D.n; i++) { const r = hash(i); bits.setColorAt(i, r > .93 ? c.setRGB(.045, .10, .014) : c.setRGB(.42 + .26 * hash(i + 9), .020 + .05 * hash(i + 21), .006)); }
   o.add(bits); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
   const setBits = (p) => {
@@ -97,8 +92,8 @@ export function sauceMesh(U, topY, low) {
 
 /* ── ағын ── */
 const sauceSkin = (flow) => {
-  const U = { uT: { value: 0 } }, m = new THREE.MeshPhysicalMaterial({ roughness: .26, clearcoat: .8, clearcoatRoughness: .12, envMapIntensity: .75 });
-  m.onBeforeCompile = (s) => { s.uniforms.uT = U.uT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aU; varying float vU; varying vec3 vO, vNn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvU = aU; vO = position; vNn = normal;');
+  const U = { uT: { value: 0 } }, m = Phys({ roughness: .26, clearcoat: .8, clearcoatRoughness: .12, envMapIntensity: .75 });
+  m.onBeforeCompile = (s) => { noiseU(s).uniforms.uT = U.uT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aU; varying float vU; varying vec3 vO, vNn;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvU = aU; vO = position; vNn = normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uT; varying float vU; varying vec3 vO, vNn;\n' + NOISE)
       .replace('#include <color_fragment>', flow ? 'vec3 fl = vec3(vNn.xz*1.6, (vU - uT*2.1)*5.); float sn = fbm(fl); diffuseColor.rgb = mix(vec3(.64,.050,.010), vec3(.36,.013,.004), sn*1.15);' : 'vec3 fl = vO*6. + vec3(uT*.5,0.,0.); float sn = fbm(fl); diffuseColor.rgb = mix(vec3(.62,.045,.009), vec3(.40,.016,.004), sn*1.2);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\nnormal = bumpN(normal, -vViewPosition, (vn(fl*1.7)*.7 + vn(fl*3.9)*.3)*${flow ? '.030' : '.016'}, 1.);`).replace('#include <clearcoat_normal_fragment_begin>', '#ifdef USE_CLEARCOAT\nvec3 clearcoatNormal = normal;\n#endif'); };
@@ -117,7 +112,7 @@ export class Pour {
     const fi = [], A = 8, B = 44; for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) { const a = i * (B + 1) + j; fi.push(a, a + 1, a + B + 1, a + 1, a + B + 2, a + B + 1); }
     this.fillMat = sauceSkin(false); this.fill = new THREE.Mesh(dyn((A + 1) * (B + 1), fi), this.fillMat); this.fill.receiveShadow = true; this.fill.frustumCulled = false; ladle.add(this.fill); this.fa = [A, B];
     const ball = new THREE.SphereGeometry(1, 14, 10); ball.setAttribute('aU', new THREE.BufferAttribute(new Float32Array(ball.attributes.position.count), 1));
-    this.beads = new THREE.InstancedMesh(ball, this.fillMat, 30); this.beads.castShadow = true; this.beads.frustumCulled = false; this.g.add(this.beads);
+    this.beads = new THREE.InstancedMesh(ball, this.beadMat = sauceSkin(false), 30); this.beads.castShadow = true; this.beads.frustumCulled = false; this.g.add(this.beads);
     this.C = Array.from({ length: RINGS + TONGUE }, () => new THREE.Vector3());
   }
 
@@ -125,7 +120,7 @@ export class Pour {
   frame(t, time, field, { tilt, k, lipY, away }) {
     const L = this.ladle, on = L.visible = k > .001; const st = this.stream, U = this.mat.userData.U; this.imp.z = 0; field.W.uImp.value.z = 0;
     if (!on) { st.visible = this.beads.visible = false; return; }
-    U.uT.value = this.fillMat.userData.U.uT.value = time;
+    U.uT.value = this.fillMat.userData.U.uT.value = this.beadMat.userData.U.uT.value = time;
     const p = D.at(t), v = D.vel(t), bob = Math.sin(time * 1.7) * .02, roll = tilt + Math.sin(time * 2.3) * .008, c = Math.cos(roll), s = Math.sin(roll);
     const lx = p[0] + .11, ly = lipY + bob, lz = p[1]; // ернеу
     L.position.set(THREE.MathUtils.lerp(away[0], lx - (LIP[0] * c - LIP[1] * s), k), THREE.MathUtils.lerp(away[1], ly - (LIP[0] * s + LIP[1] * c), k), THREE.MathUtils.lerp(0, lz, k)); L.rotation.set(clamp(-v[1] * .012, -.12, .12) * k, 0, roll);

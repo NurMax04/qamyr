@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { createStudio, blob } from '../js/scene/studio.js';
 import { loadChefs } from '../js/scene/chef.js';
 const q = new URLSearchParams(location.search);
-const S = createStudio(document.getElementById('c')); const { renderer } = S, { scene, camera } = S.makeScene(); S.scene = scene;
+const S = await createStudio(document.getElementById('c')); const { renderer } = S, { scene, camera } = S.makeScene(); S.scene = scene;
 const chefs = await loadChefs('../assets/models/'); const L = Object.values(chefs);
 const only = q.get('chef'); const xs = { aisha: -1.55, bake: 0, toqash: 1.45 };
 for (const c of L) { if (only && c.name !== only) continue; scene.add(c.root); c.p.x = only ? 0 : xs[c.name]; c.set(q.get('pose') || 'idle'); const b = blob(c.name === 'bake' ? 1 : .6, .5); b.position.x = c.p.x; scene.add(b); }

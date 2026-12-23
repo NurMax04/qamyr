@@ -4,36 +4,33 @@ import gsap from 'gsap';
 import { Pizza } from './scene/pizza.js';
 import { buildSet, SETS } from './scene/toppings.js';
 import { blob } from './scene/studio.js';
-import { PIZZAS, SIZES, money, priceOf } from './data.js';
+import { breathe } from './scene/chef.js';
+
+const SCALE = { 25: .84, 30: 1, 40: 1.17 };
 
 export class Menu {
-  constructor(studio, { mobile, onAdd }) {
+  constructor(studio, { lite, shop }) {
     Object.assign(this, studio.makeScene({ size: 5 }));
-    this.pz = new Pizza({ seed: 11, low: mobile }); Object.assign(this.pz.p, { ball: 0, sauce: 1, bake: 1, melt: 1 }); this.pz.apply();
+    this.pz = new Pizza({ seed: 11, low: lite }); Object.assign(this.pz.p, { ball: 0, sauce: 1, bake: 1, melt: 1 }); this.pz.apply();
     this.holder = new THREE.Group(); this.holder.add(this.pz.g); this.scene.add(this.holder);
     this.shadow = blob(4.1, .5); this.scene.add(this.shadow);
-    this.sets = {}; this.cur = null; this.size = 30; this.v = { y: 0, rx: 0, spin: 0, s: 1, sq: 1 }; this.rot = 0; this.vel = .12; this.shown = false;
-    this.el = { list: document.getElementById('menuList'), view: document.getElementById('menuView'), desc: document.getElementById('menuDesc'), price: document.getElementById('price'), sizes: document.getElementById('sizes'), add: document.getElementById('addBtn') };
-    this.el.list.innerHTML = PIZZAS.map((p, i) => `<label class="dish"><input type="radio" name="pizza" value="${p.id}"${i === 2 ? ' checked' : ''}><span class="dish__name"><i>${p.name}</i><i aria-hidden="true">${p.name}</i></span></label>`).join('');
-    this.el.list.addEventListener('change', (e) => this.select(e.target.value));
-    this.el.sizes.addEventListener('change', (e) => { this.size = +e.target.value; gsap.to(this.v, { s: { 25: .84, 30: 1, 40: 1.17 }[this.size], duration: .8, ease: 'elastic.out(1,.5)' }); this.label(); });
-    this.el.add.addEventListener('click', () => { onAdd(this.dish, this.size); this.hop(.9, .55); });
+    this.sets = {}; this.cur = null; this.v = { y: 0, rx: 0, spin: 0, s: SCALE[shop.size], sq: 1 }; this.rot = 0; this.vel = .12; this.shown = false;
+    this.view = document.getElementById('menuView'); this.dish = shop.dish;
+    Object.assign(shop.on, { select: (d) => this.select(d), size: (n) => gsap.to(this.v, { s: SCALE[n], duration: .8, ease: 'elastic.out(1,.5)' }), add: () => this.hop(.9, .55) });
     this.drag();
-    this.dish = PIZZAS[2]; this.label();
   }
-  /** Алғаш көрінгенде ғана жинаймыз, бастапқы жүктеуді ауырлатпайды. */
-  prepare() { if (this.ready) return; this.ready = true; for (const id of Object.keys(SETS)) { const s = this.sets[id] = buildSet(id, this.pz.U); s.g.visible = false; this.pz.g.add(s.g); } this.cur = this.sets[this.dish.id]; this.cur.g.visible = true; }
-  label() { this.el.desc.textContent = this.dish.desc; this.el.price.textContent = money(priceOf(this.dish, this.size)); }
+  /** Алты пиццаның топпингін жинайды. */
+  async prepare() { for (const id of Object.keys(SETS)) { const s = this.sets[id] = buildSet(id, this.pz.U); s.g.visible = false; this.pz.g.add(s.g); await breathe(); } this.cur = this.sets[this.dish.id]; this.cur.g.visible = true; Object.assign(this.pz.p, { sauce: SETS[this.dish.id].sauce, full: SETS[this.dish.id].full || 0 }); }
   hop(h, d) { gsap.timeline().to(this.v, { y: h, duration: d * .5, ease: 'power2.out' }).to(this.v, { y: 0, duration: d * .5, ease: 'power2.in' }).fromTo(this.v, { sq: .9 }, { sq: 1, duration: .5, ease: 'elastic.out(1,.4)' }); }
 
   enter() {
-    if (this.shown) return; this.shown = true; this.prepare();
+    if (this.shown) return; this.shown = true;
     gsap.fromTo(this.v, { y: 7, rx: -1.2, spin: -3 }, { y: 0, rx: 0, spin: 0, duration: 1.1, ease: 'bounce.out' }); this.drop(this.cur, .55);
   }
   drop(set, delay = 0) { const o = { p: 0 }; set.g.visible = true; set.set(0, 0); set.tw?.kill(); set.tw = gsap.to(o, { p: 1, delay, duration: 1.25, ease: 'none', onUpdate: () => set.set(o.p, 0) }); }
 
-  select(id) {
-    const d = PIZZAS.find((p) => p.id === id); if (!d || d === this.dish) return; this.prepare(); this.dish = d; this.label();
+  select(d) {
+    if (d === this.dish) return; const id = d.id; this.dish = d; if (!this.cur) return;
     const old = this.cur, next = this.cur = this.sets[id], v = this.v, P = this.pz.p; this.tl?.progress(1);
     const g = { k: 0 };
     this.tl = gsap.timeline()
@@ -46,7 +43,7 @@ export class Menu {
   }
 
   drag() {
-    const el = this.el.view; let x = 0, on = false;
+    const el = this.view; let x = 0, on = false;
     el.addEventListener('pointerdown', (e) => { on = true; x = e.clientX; el.setPointerCapture(e.pointerId); el.classList.add('is-drag'); });
     el.addEventListener('pointermove', (e) => { if (!on) return; const d = (e.clientX - x) * .0075; x = e.clientX; this.rot += d; this.vel = d * 60; });
     const up = () => { on = false; el.classList.remove('is-drag'); }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); this.isDrag = () => on;

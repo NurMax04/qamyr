@@ -2,7 +2,6 @@
 // Уақыт бірлігі шартты, 1 бірлік ≈ 52vh. Көріністердің уақыты BEATS кестесінде.
 import * as THREE from 'three';
 import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { blob } from './scene/studio.js';
 import { flat } from './scene/chef.js';
 import { Pizza, leafGeometry, leafMaterial, pepperoniGeometry, pepperoniMaterial, topY, clamp, sst } from './scene/pizza.js';
@@ -10,7 +9,6 @@ import * as PR from './scene/props.js';
 import { Traffic } from './scene/cars.js';
 import { Pour, sauceData } from './scene/pour.js';
 
-gsap.registerPlugin(ScrollTrigger);
 export const END = 31, VH = 52;
 const TAU = Math.PI * 2;
 
@@ -31,35 +29,46 @@ const ACTS = {
 const HAT = { aisha: [.02, .74, -.02], bake: [.02, .44, 0], toqash: [.05, .33, -.02] }; // түтін шығатын жер
 export const STEPS = [['Қамыр', 1.5, 0], ['Соус', 7.2, 5.6], ['Ірімшік', 10.2, 8.5], ['Пепперони', 12.3, 11], ['Пеш', 15.4, 13.2], ['Насыбайгүл', 19.4, 17.8], ['Қорап', 22.7, 20.6], ['Жеткізу', 25.7, 23.35]];
 
+/** Тарих бөлімінің скролл ауқымы: progress 0..1. H — canvas биіктігі (телефонда мекенжай жолағы жиналса да өзгермейді). */
+class Track {
+  constructor(el) { this.el = el; this.start = 0; this.end = 1; }
+  measure(H) { this.start = this.el.getBoundingClientRect().top + scrollY; this.end = this.start + this.el.offsetHeight - H; }
+  get progress() { return clamp((scrollY - this.start) / (this.end - this.start)); }
+}
+
 export class Story {
-  constructor(studio, chefs, makeCar, { mobile }) {
-    this.studio = studio; this.chefs = chefs; this.roots = Object.values(chefs).map((c) => c.root); this.scene = studio.scene; this.mobile = mobile;
+  constructor(studio, chefs) {
+    this.studio = studio; this.chefs = chefs; this.roots = Object.values(chefs).map((c) => c.root); this.scene = studio.scene;
     const { aisha: A, bake: B, toqash: T } = chefs;
     this.cam = { d: 11.2, el: 3, az: 0, tx: 0, ty: 1.5, tz: 0, sx: .19, sy: 0, w: 4.4, py: .10 };
     this.s = { light: 1, bg: 0, fire: 0, puff1: 0, puff2: 0, puff3: 0, pzx: 0, pzy: 11, pzz: .5, pzr: 0, pzt: 0, pzf: 0, pzs: 1, carry: 0, cars: 0, lk: 0, lr: 0,
       surf: 0, board: 0, leaf: 0, ly2: 9, lw: 0, face: 0, box: 0, boxx: 16, boxy: 0, boxs: 1, boxt: 0, boxf: 0, ride: 0, steam: 0, puff4: 0, lid: -1.95, shadow: 0 };
 
-    const w = this.world = new THREE.Group(); this.scene.add(w);
-    this.pz = new Pizza({ low: mobile }); w.add(this.pz.g);
+    this.world = new THREE.Group(); this.scene.add(this.world);
+  }
+
+  /** Сахнадағы заттарды бөлшектеп жинайды: wait() арасында бет қозғалып тұрады. */
+  async load(makeCar, lite, wait) {
+    const w = this.world, { aisha: A, bake: B, toqash: T } = this.chefs, studio = this.studio;
+    this.pz = new Pizza({ low: lite }); w.add(this.pz.g); await wait();
     for (const c of [A, B, T]) w.add(c.root);
     this.blobs = { A: blob(.62, .5), B: blob(1.02, .55), T: blob(.62, .5), P: blob(1, .5) }; Object.values(this.blobs).forEach((b) => w.add(b));
     for (const c of [A, B, T]) c.peers = [A, B, T].filter((o) => o !== c);
     this.smoke = [A, B, T].map((c, i) => { const m = PR.smoke(.13 + i * .37); m.userData.c = c; w.add(m); return m; });
-    this.puffs = [PR.puffs(40), PR.puffs(52), PR.puffs(40, '#ddd0ba'), PR.puffs(34, '#e2d8c8')]; w.add(...this.puffs);
+    this.puffs = [PR.puffs(40), PR.puffs(52), PR.puffs(40, '#ddd0ba'), PR.puffs(34, '#e2d8c8')]; w.add(...this.puffs); await wait();
     this.steam = [[-1.0, .5], [.25, -.5], [1.15, .45], [-.2, 1.1]].map(([x, z], i) => { const m = PR.smoke(.21 + i * .43, [1, .985, .96], 1.7, 2.7); m.userData.o = [x, z, .8 + (i % 2) * .25]; w.add(m); return m; }); // пиццадан шыққан бу
     this.ladle = PR.ladle(); this.pour = new Pour(this.ladle, topY); this.board = PR.board(); this.bp = new THREE.Vector3(1.95, .2, .15); w.add(this.ladle, this.pour.g, this.board);
-    this.leaf = new THREE.Mesh(leafGeometry(2.3, .70, .42), leafMaterial()); this.leaf.castShadow = this.leaf.receiveShadow = true; w.add(this.leaf);
+    this.leaf = new THREE.Mesh(leafGeometry(2.3, .70, .42), leafMaterial()); this.leaf.castShadow = this.leaf.receiveShadow = true; w.add(this.leaf); await wait();
     this.fire = PR.fire(); w.add(this.fire);
     this.glow = studio.glow; this.glow2 = studio.glow2;
     const U = { uBake: { value: 0 } }; this.facePep = new THREE.Mesh(pepperoniGeometry(), pepperoniMaterial(U)); this.facePep.castShadow = true; B.bones.head.add(this.facePep);
-    this.box = PR.pizzaBox('Molle, cursive'); w.add(this.box);
-    this.traffic = new Traffic(makeCar, { mobile }); w.add(this.traffic.g);
-
-    this.build(A, B, T);
+    this.box = PR.pizzaBox('Molle, cursive'); w.add(this.box); await wait();
+    this.traffic = new Traffic(makeCar); w.add(this.traffic.g); await wait(); this.build();
   }
 
-  build(A, B, T) {
-    const s = this.s, cam = this.cam, P = this.pz.p, tl = this.tl = gsap.timeline({ paused: true, defaults: { ease: 'power2.inOut' } });
+  /** Скролл-фильмнің бүкіл қозғалысын құрады. */
+  build() {
+    const { aisha: A, bake: B, toqash: T } = this.chefs, s = this.s, cam = this.cam, P = this.pz.p, tl = this.tl = gsap.timeline({ paused: true, defaults: { ease: 'power2.inOut' } });
     const to = (o, v, at, dur = .4, ease) => tl.to(o, { ...v, duration: dur, ...(ease && { ease }) }, at);
     const pose = (c, name, at, dur = .3, over, ease = 'power2.out') => to(c.p, flat(name, over), at, dur, ease);
     const go = (c, v, at, dur = .4, ease) => to(c.p, v, at, dur, ease);
@@ -217,12 +226,12 @@ export class Story {
   bind({ el, back, front, onDark, onStep }) {
     this.els = { back, front }; this.onDark = onDark;
     el.style.height = `${END * VH + 100}vh`;
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.head = { t: 0 };
-    this.trigger = ScrollTrigger.create({ trigger: el, start: 'top top', end: 'bottom bottom', onUpdate: (st) => gsap.to(this.head, { t: st.progress * END, duration: reduce ? 0 : .7, ease: 'power3.out', overwrite: true }) });
+    this.soft = !matchMedia('(prefers-reduced-motion: reduce)').matches; this.head = { t: 0 }; this.trigger = new Track(el); this.trigger.measure(innerHeight);
     this.beats = [...back.querySelectorAll('.beat')].map((n) => ({ n, r: BEATS[n.dataset.beat], a: n.querySelector('.duo span'), b: n.querySelector('.duo em'), p: n.querySelector('p'), k: null }));
     this.onStep = onStep; this.head.t = this.trigger.progress * END;
   }
+  /** Скроллдың артынан жұмсақ ілеседі. */
+  follow(dt) { const g = this.trigger.progress * END, d = g - this.head.t; this.head.t = !this.soft || Math.abs(d) < .0008 ? g : this.head.t + d * (1 - Math.exp(-dt * 6.5)); }
   scrollFor(t) { const tr = this.trigger; return tr.start + (tr.end - tr.start) * t / END; }
 
   text(t) {
@@ -285,7 +294,7 @@ export class Story {
     for (const m of this.steam) { const o = m.userData.o; m.userData.set(_v.set(s.boxx + o[0], .55 + s.boxy, o[1]), s.steam * o[2] * 1.25, time * .72, .92); }
 
     // көше қозғалысы; көлеңке камерасы тек осы сахнада кеңейеді
-    this.traffic.frame(s.cars, time); const sc = st.key.shadow.camera, wide = this.traffic.g.visible; if (this.wide !== wide) { this.wide = wide; Object.assign(sc, wide ? { left: -15, right: 11, top: 11, bottom: -7.5 } : { left: -6.5, right: 6.5, top: 6.5, bottom: -4.55 }); sc.updateProjectionMatrix(); }
+    this.traffic.frame(s.cars, time, 6.4, camera); const sc = st.key.shadow.camera, wide = this.traffic.g.visible; if (this.wide !== wide) { this.wide = wide; Object.assign(sc, wide ? { left: -15, right: 11, top: 11, bottom: -7.5 } : { left: -6.5, right: 6.5, top: 6.5, bottom: -4.55 }); sc.updateProjectionMatrix(); }
 
     // от пен жарық
     const fl = .86 + .14 * Math.sin(time * 17) * Math.sin(time * 11.3); const U = this.fire.userData.U; U.uT.value = time; U.uK.value = s.fire; this.fire.visible = s.fire > .01;

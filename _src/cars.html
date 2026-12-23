@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { createStudio } from '../js/scene/studio.js';
 import { loadCars, Traffic } from '../js/scene/cars.js';
-const S = createStudio(document.getElementById('c')); const { renderer } = S, { scene, camera } = S.makeScene({ size: 9 }); S.scene = scene;
+const S = await createStudio(document.getElementById('c')); const { renderer } = S, { scene, camera } = S.makeScene({ size: 9 }); S.scene = scene;
 await Promise.all(['800 64px "Golos Text"', 'italic 800 64px Piazzolla'].map((f) => document.fonts.load(f, 'Нан Тa')));
 const T = new Traffic(await loadCars('../assets/models/')); scene.add(T.g); T.frame(1, 1); Object.assign(window, { T, S, THREE });
 /** view([индекстер], [камера], fov) */

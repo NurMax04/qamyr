@@ -5,6 +5,7 @@
 Запуск:  python _src/cars.py   -> assets/models/cars.bin + cars.json
 Машина смотрит в +X, колёса стоят на y = 0.
 """
+import sys
 from multiprocessing import Pool
 
 import numpy as np
@@ -225,10 +226,15 @@ def parts(n):
     return P
 
 
+LITE = dict(body=2.0, chrome=1.8, lamp=1.8, sign=1.7, rack=1.6, tyre=2.6, hub=2.2)   # телефон нұсқасы: тор қадамы неше есе ірі
+
+
 def build(job):
-    n, name = job
+    n, name, lite = job
     P = parts(n)
     fn, mat, col, (lo, hi), h = P[name]
+    if lite:
+        h *= next(k for q, k in LITE.items() if name.startswith(q))
     v, N, Q = mesh(fn, lo, hi, h)
     occ = np.zeros(len(v), F)
     fs = [q[0] for q in P.values()]
@@ -245,7 +251,8 @@ def build(job):
 
 def main():
     names = [*CARS, 'wheel']
-    jobs = [(n, k) for n in names for k in parts(n)]
+    lite = '--lite' in sys.argv                                       # -> cars-m.bin
+    jobs = [(n, k, lite) for n in names for k in parts(n)]
     with Pool() as pool:
         res = pool.map(build, jobs, chunksize=1)
     pack = Pack()
@@ -254,7 +261,7 @@ def main():
         meta[n].update(r=c['r'], wx=list(c['wx']), wz=c['wz'], L=FRONT[n])
     for r in res:
         meta[r['chef']]['parts'].append(pack.part(r))
-    pack.save('cars', meta)
+    pack.save('cars-m' if lite else 'cars', meta)
 
 
 if __name__ == '__main__':

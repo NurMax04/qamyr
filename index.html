@@ -13,11 +13,10 @@
   <meta property="og:description" content="Төмен айналдырыңыз да, пиццаны өзіңіз пісіріңіз.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preload" as="image" href="assets/hero-m.webp" type="image/webp" media="(max-aspect-ratio: 21/20)" fetchpriority="high">
+  <link rel="preload" as="image" href="assets/hero.webp" type="image/webp" media="not all and (max-aspect-ratio: 21/20)" fetchpriority="high">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;800;900&family=Molle:ital@1&family=Piazzolla:ital,opsz,wght@1,8..30,800&display=swap">
-  <link rel="preload" href="assets/models/chefs.bin" as="fetch" crossorigin>
-
+  <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/header.css">
   <link rel="stylesheet" href="css/story.css">
@@ -29,21 +28,16 @@
   <script type="importmap">
     { "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js",
-      "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.13.0/index.js",
-      "gsap/ScrollTrigger": "https://cdn.jsdelivr.net/npm/gsap@3.13.0/ScrollTrigger.js"
+      "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.13.0/index.js"
     } }
   </script>
-  <script>function no3d() { import('./js/fallback.js').then(function (m) { m.runFallback(); }); }</script>
-  <script type="module" src="js/main.js" onerror="no3d()"></script>
+  <link rel="modulepreload" href="js/shop.js">
+  <link rel="modulepreload" href="js/cart.js">
+  <link rel="modulepreload" href="js/data.js">
+  <script type="module" src="js/boot.js"></script>
 </head>
-<body class="is-loading">
+<body>
   <a class="skip" href="#menu">Бірден мәзірге өту</a>
-
-  <!-- Жүктелу: қамыр ашып жатыр -->
-  <div class="loader" id="loader" role="status">
-    <div class="loader__dough" aria-hidden="true"></div>
-    <p class="loader__text"><span id="loaderText">Қамыр ашып жатыр</span> <b id="loaderPct">0%</b></p>
-  </div>
 
   <header class="header" id="header">
     <a class="logo" href="#top" aria-label="Qamyr, басты бет">Qamyr</a>
@@ -74,14 +68,28 @@
     <div class="beat" data-beat="fin"><h2 class="duo"><span>Сөз жетпейді.</span> <em>Қол сөйлейді.</em></h2></div>
   </div>
 
+  <!-- 3D ашылғанша көрінетін сурет: дәл сол сахнаның бірінші кадры -->
+  <picture class="poster" id="poster">
+    <source media="(max-aspect-ratio: 21/20)" srcset="assets/hero-m.webp" width="860" height="774">
+    <img src="assets/hero.webp" width="1200" height="912" alt="Аспаздар Айша, Бәке және Тоқаш" fetchpriority="high">
+  </picture>
   <canvas class="gl" id="gl" aria-hidden="true"></canvas>
 
-  <div class="stage stage--front" id="stageFront">
+  <div class="stage stage--front is-hero" id="stageFront">
     <a class="cta" id="heroCta" href="#menu">Мәзірді көру</a>
     <a class="cta cta--end" id="endCta" href="#menu">Мәзірді көру</a>
     <div class="steps" id="steps">
-      <p class="steps__hint">Айналдырып, пісіріңіз</p>
-      <ol class="steps__list" id="stepsList"></ol>
+      <p class="steps__hint" id="hint">Айналдырып, пісіріңіз</p>
+      <ol class="steps__list" id="stepsList">
+        <li><button type="button" data-i="0">Қамыр</button></li>
+        <li><button type="button" data-i="1">Соус</button></li>
+        <li><button type="button" data-i="2">Ірімшік</button></li>
+        <li><button type="button" data-i="3">Пепперони</button></li>
+        <li><button type="button" data-i="4">Пеш</button></li>
+        <li><button type="button" data-i="5">Насыбайгүл</button></li>
+        <li><button type="button" data-i="6">Қорап</button></li>
+        <li><button type="button" data-i="7">Жеткізу</button></li>
+      </ol>
       <p class="steps__pct" id="stepsPct">0%</p>
     </div>
   </div>
@@ -162,10 +170,5 @@
   </dialog>
 
   <noscript><p class="nojs">Бұл сайттағы 3D-аспаздар JavaScript арқылы жұмыс істейді. Тапсырыс беру: +7 700 000 00 00</p></noscript>
-  <script>
-    if (location.protocol === 'file:') {
-      document.getElementById('loader').innerHTML = '<p class="loader__text">3D сахна тек сервер арқылы ашылады.<br>Папкадағы <b>start.cmd</b> файлын екі рет басыңыз.</p>';
-    }
-  </script>
 </body>
 </html>

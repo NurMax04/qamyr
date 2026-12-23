@@ -1,11 +1,15 @@
 // Аспаз-қуыршақ: chefs.bin-нен модельді жинап, қаңқасын параметрлер арқылы басқарады.
 // Барлық анимация chef.p (жай сандар) арқылы жүреді, сондықтан GSAP кез келген позаны скроллмен айдай алады.
 import * as THREE from 'three';
-import { chefMaterials, eyeTexture, eyeShade } from './materials.js';
+import { chefMaterials, eyeTexture, eyeShade, Phys } from './materials.js';
+import { bake, url } from '../bake.js';
+import { LITE } from '../tier.js';
 import { ACTS, noise } from './acts.js';
 
+/** Браузерге тыныс береді: ұзақ есепті бөліп, бет қатып қалмайды. */
+export const breathe = () => (globalThis.scheduler?.yield ? scheduler.yield() : new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }));
+
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const lin = new Float32Array(256).map((_, i) => { const c = i / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
 
 /* ── позалар ──────────────────────────────────────────────
    u — иық бағыты, f — білек бағыты, t — сан, s — балтыр.
@@ -49,60 +53,30 @@ export function flat(name, over = {}) {
 }
 
 /* ── модельдерді жүктеу ── */
-/** Модель қорабын (json + gzip-телген bin) жүктейді. */
-export async function loadPack(url, onProgress) {
-  return Promise.all([
-    fetch(url + '.json').then((r) => r.json()),
-    fetch(url + '.bin').then(async (r) => {
-      if (!r.ok) throw new Error(url + '.bin ' + r.status);
-      const total = +r.headers.get('content-length') || 0;
-      const rd = r.body.getReader(), parts = []; let n = 0;
-      for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; onProgress?.(total ? Math.min(n / total, 1) : .5); }
-      const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
-      // файл gzip күйінде сақталған; сервер өзі ашып жіберсе, қайта ашпаймыз
-      return out[0] === 0x1f && out[1] === 0x8b ? new Response(new Blob([out]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : out.buffer;
-    }),
-  ]);
-}
-
 export async function loadChefs(base, onProgress) {
-  const [meta, buf] = await loadPack(base + 'chefs', onProgress), mats = chefMaterials();
-  return Object.fromEntries(Object.entries(meta).map(([n, m]) => [n, new Chef(n, m, buf, mats)]));
+  const data = await bake('chefs', [url(base + (LITE ? 'chefs-m' : 'chefs')), LITE], { onProgress }), mats = chefMaterials(), out = {};
+  for (const [n, m] of Object.entries(data)) { out[n] = new Chef(n, m, mats); await breathe(); }
+  return out;
 }
 
-// Сақтау пішімі _src/sculpt.py-дегі main()-мен бірдей: осьтер бөлек, көрші сандардың айырмасы, байттары бөлінген
-const join16 = (buf, o, n) => { const b = new Uint8Array(buf, o, n * 2), a = new Int16Array(n); for (let i = 0; i < n; i++) a[i] = b[i] | b[n + i] << 8; return a; };
-
-export function geometry(e, buf, org = [0, 0, 0]) {
-  const g = new THREE.BufferGeometry(), n = e.vc, pos = new Float32Array(n * 3), nor = new Int8Array(n * 3);
-  const d = join16(buf, e.v, n * 3), nr = new Int8Array(buf, e.nr, n * 3), c = new Uint8Array(buf, e.c, n * 4), col = new Float32Array(n * 3);
-  for (let k = 0; k < 3; k++) { let q = 0; for (let i = 0; i < n; i++) { q = (q + d[k * n + i]) & 65535; pos[i * 3 + k] = e.lo[k] + q / 65535 * e.sc[k] - org[k]; nor[i * 3 + k] = nr[k * n + i]; col[i * 3 + k] = lin[c[k * n + i]]; } }
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.setAttribute('aAo', new THREE.BufferAttribute(c.slice(n * 3), 1, true)); g.setAttribute('aCv', new THREE.BufferAttribute(new Uint8Array(buf, e.k, n), 1, true));
-  const m = e.qc, qd = join16(buf, e.q, m * 4), ix = new Uint16Array(m * 6);
-  for (let i = 0, a = 0; i < m; i++) { a = (a + qd[i]) & 65535; const b = a + qd[m + i], c2 = a + qd[m * 2 + i], f = a + qd[m * 3 + i]; ix.set([a, b, c2, a, c2, f], i * 6); }
-  g.setIndex(new THREE.BufferAttribute(ix, 1));
-  if (e.mt) { // мимика: терінің, қас пен мұрттың бірге жылжуы
-    g.morphTargetsRelative = true; g.morphAttributes.position = []; g.morphAttributes.normal = [];
-    for (const [k, [po, sc, no]] of Object.entries(e.mt)) {
-      const a = join16(buf, po, n * 3), b = new Int8Array(buf, no, n * 3), P = new Float32Array(n * 3), N = new Float32Array(n * 3);
-      let acc = 0; for (let k3 = 0, i = 0; k3 < 3; k3++) for (let v = 0; v < n; v++, i++) { acc += a[i]; P[v * 3 + k3] = acc / 1023 * sc; N[v * 3 + k3] = b[i] / 24; }
-      const pa = new THREE.BufferAttribute(P, 3); pa.name = k; g.morphAttributes.position.push(pa); g.morphAttributes.normal.push(new THREE.BufferAttribute(N, 3));
-    }
-  }
-  if (e.j != null) {
-    g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(buf, e.j, n * 4), 4));
-    g.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(buf, e.w, n * 4), 4, true));
-  }
+/** Дайын массивтерден (bake.js) three геометриясын жинайды. org — бөлшектің тірек нүктесі. */
+export function geometry(p, org) {
+  const g = new THREE.BufferGeometry(), A = (k, a, n, norm) => g.setAttribute(k, new THREE.BufferAttribute(a, n, norm));
+  if (org) for (let i = 0; i < p.position.length; i += 3) { p.position[i] -= org.x; p.position[i + 1] -= org.y; p.position[i + 2] -= org.z; }
+  A('position', p.position, 3); A('normal', p.normal, 4, true); A('color', p.color, 4, true); A('aAc', p.ac, 4, true); g.setIndex(new THREE.BufferAttribute(p.index, 1));
+  if (p.morph) { g.morphTargetsRelative = true; g.morphAttributes.position = p.morph.map((m) => { const a = new THREE.BufferAttribute(m.P, 3); a.name = m.k; return a; }); g.morphAttributes.normal = p.morph.map((m) => new THREE.BufferAttribute(m.N, 3)); }
+  if (p.skinIndex) { A('skinIndex', p.skinIndex, 4); A('skinWeight', p.skinWeight, 4, true); }
   return g;
 }
 
+// кадр сайын жол құрастырмау үшін дайын кілттер
+const KEY = Object.fromEntries(['L', 'R'].map((S) => [S, { u: [0, 1, 2].map((i) => 'u' + S + i), f: [0, 1, 2].map((i) => 'f' + S + i), t: [0, 1, 2].map((i) => 't' + S + i), s: [0, 1, 2].map((i) => 's' + S + i), arm: 'arm' + S, fore: 'fore' + S, hand: 'hand' + S, leg: 'leg' + S, shin: 'shin' + S, foot: 'foot' + S, tw: 'tw' + S, grip: 'grip' + S, wrist: 'wrist' + S, hb: 'hb' + S, uD: 'u' + S, fD: 'f' + S, tD: 't' + S, sD: 's' + S }]));
 const HANDS = ['palm', 'fist', 'purse', 'point', 'ok']; // қол пішіндері: 🤌 purse, ☝ point, 👌 ok
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _a = v3(), _b = v3(), _m = new THREE.Matrix4(), _e = new THREE.Euler();
 const X = v3(1, 0, 0);
 
 export class Chef {
-  constructor(name, meta, buf, shared) {
+  constructor(name, meta, shared) {
     this.name = name; this.meta = meta;
     this.root = new THREE.Group(); this.root.name = name;       // орны
     this.tumble = new THREE.Group(); this.body = new THREE.Group(); // дене ортасынан айналу
@@ -139,13 +113,13 @@ export class Chef {
     const pivot = (key, at) => { const g = new THREE.Group(); g.position.copy(at).sub(hb); B.head.add(g); B[key] = g; bind[key] = at.clone(); g.userData.p0 = g.position.clone(); return g; };
     for (const s of [1, -1]) pivot('brow' + (s > 0 ? 'L' : 'R'), v3(s * meta.brow[0], meta.brow[1], meta.brow[2]).add(H));
     pivot('mustache', v3(0, -.10, .34).add(H)); pivot('jaw', v3(...meta.jaw.x).add(H));
-    this.lids = []; this.eyes = [];
+    this.lids = []; this.eyes = []; const [SN, SM] = LITE ? [20, 14] : [40, 32];
     const tex = eyeTexture(meta.eye.iris), [ex, ey, ez] = meta.eye.c, er = meta.eye.r;
-    const eyeMat = this.eyeMat = new THREE.MeshPhysicalMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0, roughness: .12, clearcoat: 1, clearcoatRoughness: .04 });
+    const eyeMat = this.eyeMat = Phys({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0, roughness: .12, clearcoat: 1, clearcoatRoughness: .04 });
     const rimC = (g) => { const n = g.attributes.position.count, a = new Float32Array(n * 3), y = g.attributes.position; for (let i = 0; i < n; i++) { const h = y.getY(i) / (er * 1.075), k = h < .10 ? .34 : h < .20 ? .80 : 1; a[i * 3] = k; a[i * 3 + 1] = k * (h < .1 ? .8 : 1); a[i * 3 + 2] = k * (h < .1 ? .75 : 1); } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
-    const eg = new THREE.SphereGeometry(er, 40, 32); eg.rotateX(Math.PI / 2);
-    const lidMat = this.lidMat = new THREE.MeshPhysicalMaterial({ vertexColors: true, color: new THREE.Color(meta.skin).multiplyScalar(.93), roughness: .55, side: THREE.DoubleSide, sheen: .6, sheenColor: new THREE.Color('#ff7a55') });
-    const lg = rimC(new THREE.SphereGeometry(er * 1.075, 40, 32, 0, Math.PI * 2, 0, Math.PI * .5));
+    const eg = new THREE.SphereGeometry(er, SN, SM); eg.rotateX(Math.PI / 2);
+    const lidMat = this.lidMat = Phys({ vertexColors: true, color: new THREE.Color(meta.skin).multiplyScalar(.93), roughness: .55, side: THREE.DoubleSide, sheen: .6, sheenColor: new THREE.Color('#ff7a55') });
+    const lg = rimC(new THREE.SphereGeometry(er * 1.075, SN, SM, 0, Math.PI * 2, 0, Math.PI * .5));
     this.lash = ['L', 'R'].map((S) => pivot('lash' + S, H.clone().add(v3(0, ey, ez))));
     for (const s of [1, -1]) {
       const g = new THREE.Group(); g.position.set(s * ex, ey, ez).add(H).sub(hb); B.head.add(g);
@@ -157,17 +131,15 @@ export class Chef {
     this.faceMeshes = [];
     this.grips = {};
     for (const e of meta.parts) {
-      const skinned = e.j != null;
-      const key = e.b, org = skinned ? v3() : bind[key];
-      const g = geometry(e, buf, org.toArray());
-      let m = this.mats[e.m];
+      const skinned = !!e.skinIndex, key = e.b, g = geometry(e, skinned ? null : bind[key]);
+      const kind = LITE ? `${e.m}|${skinned ? 's' : ''}${e.morph?.length || ''}` : e.m; let m = this.mats[kind] ||= repatch(this.mats[e.m], this.mats[e.m].clone(), e.m); // тор түрі басқа болса, материал да бөлек (kindOf, main.js)
       if (e.n === 'head') { m = this.mats.face = repatch(this.mats.skin, this.mats.skin.clone(), 'skin'); const E = v3(ex, ey, ez).add(H).sub(hb); m.userData.uEye.value.set(E.x, E.y, E.z, er); m.userData.uMo.value.copy(v3(0, meta.mouth.y, meta.mouth.z).add(H).sub(hb)); }
       let o;
       if (skinned) { o = new THREE.SkinnedMesh(g, m); this.body.add(o); o.bind(skel, new THREE.Matrix4()); o.frustumCulled = false; }
       else { o = new THREE.Mesh(g, m); B[key].add(o); }
-      o.name = e.n; o.castShadow = e.m !== 'teeth'; o.receiveShadow = true;
+      o.name = e.n; o.castShadow = LITE ? !/^(teeth|tongue|brow|lash|mustache|shoe|hair|mane)/.test(e.n) : e.m !== 'teeth'; o.receiveShadow = true; if (LITE && e.m === 'teeth') (this.inner ||= []).push(o);
       if (/^(palm|fist|purse|point|ok)[LR]$/.test(e.n)) this.grips[e.n] = o;
-      if (e.mt) { o.userData.keys = Object.keys(e.mt); this.faceMeshes.push(o); }
+      if (e.morph) { o.userData.keys = e.morph.map((x) => x.k); this.faceMeshes.push(o); }
       if (e.n === 'tongue') this.tongue = o;
     }
     if (name === 'aisha') this.initBraids();
@@ -198,7 +170,7 @@ export class Chef {
     if (this.act && !(this.act in W)) W[this.act] = 0;
     const calm = 1 - Math.min(1, q.run + q.dark), n = (f, o) => noise(t * f + ph * 7.3 + o);
     // қол, бас, бет ешқашан қатып тұрмайды
-    for (const S of ['L', 'R']) { const o = S === 'L' ? 11 : 29; for (let i = 0; i < 3; i++) { q['u' + S + i] += n(.42, o + i * 5) * .055 * calm; q['f' + S + i] += n(.55, o + 40 + i * 5) * .10 * calm; } q['tw' + S] += n(.4, o + 60) * .22 * calm; }
+    for (const S of ['L', 'R']) { const o = S === 'L' ? 11 : 29; const K = KEY[S]; for (let i = 0; i < 3; i++) { q[K.u[i]] += n(.42, o + i * 5) * .055 * calm; q[K.f[i]] += n(.55, o + 40 + i * 5) * .10 * calm; } q[K.tw] += n(.4, o + 60) * .22 * calm; }
     q.hx += n(.5, 3) * .05; q.hy += n(.37, 7) * .10 * calm; q.hz += n(.33, 13) * .075 * calm; q.twist += n(.27, 17) * .07 * calm; q.lean += n(.31, 19) * .025 * calm;
     q.smile += n(.45, 23) * .10; q.asym += n(.3, 31) * .35; q.cock += Math.max(0, n(.33, 37) - .25) * .7; q.brow += Math.max(0, n(.6, 41) - .3) * .5; q.press += Math.max(0, n(.4, 43) - .35) * .5 * (q.open < .1 ? 1 : 0); q.squint += n(.4, 47) * .08;
     for (const k of Object.keys(W)) {
@@ -230,20 +202,20 @@ export class Chef {
     const rp = t * 15 + ph; if (p.run > .01) this.root.position.y += Math.abs(Math.sin(rp)) * .07 * p.run * p.scale;
     const shrug = sp('shrug', p.shrug, 90, .7) * .026 * h + br * .0035 * h;
     for (const S of ['L', 'R']) {
-      const s = S === 'L' ? 1 : -1, D = this.dirs, off = s > 0 ? 0 : 2.1, fl = p.flap ? p.flap : 0, w1 = t * (s > 0 ? 12.2 : 13.4) + ph + off;
-      B['arm' + S].position.y = this.bind['arm' + S].y - this.bind.spine.y + shrug;
-      const uu = [0, 1, 2].map((i) => sp('u' + S + i, p['u' + S + i], 150, .55)), ff = [0, 1, 2].map((i) => sp('f' + S + i, p['f' + S + i], 120, .5));
-      const u = this.aim(B['arm' + S], D['u' + S], s * uu[0], uu[1] + Math.sin(w1) * .40 * fl, uu[2] + Math.cos(w1) * .34 * fl);
-      this.aim(B['fore' + S], D['f' + S], s * ff[0], ff[1] + Math.sin(w1 - .9) * .5 * fl, ff[2] + Math.cos(w1 - .9) * .35 * fl, u);
-      _q.setFromAxisAngle(D['f' + S], s * p['tw' + S] * 1.6); B['hand' + S].quaternion.copy(_q);
-      const bend = sp('hb' + S, (p['wrist' + S] || 0), 140, .5); if (bend) B['hand' + S].quaternion.multiply(_q2.setFromAxisAngle(X, bend));
-      let hand = p['grip' + S] > .5 ? 'fist' : 'palm'; for (const k of ['purse', 'point', 'ok']) if (p[k + S] > .5 && this.grips[k + S]) hand = k;
+      const s = S === 'L' ? 1 : -1, K = KEY[S], D = this.dirs, off = s > 0 ? 0 : 2.1, fl = p.flap ? p.flap : 0, w1 = t * (s > 0 ? 12.2 : 13.4) + ph + off;
+      B[K.arm].position.y = this.bind[K.arm].y - this.bind.spine.y + shrug;
+      const u0 = sp(K.u[0], p[K.u[0]], 150, .55), u1 = sp(K.u[1], p[K.u[1]], 150, .55), u2 = sp(K.u[2], p[K.u[2]], 150, .55), f0 = sp(K.f[0], p[K.f[0]], 120, .5), f1 = sp(K.f[1], p[K.f[1]], 120, .5), f2 = sp(K.f[2], p[K.f[2]], 120, .5);
+      const u = this.aim(B[K.arm], D[K.uD], s * u0, u1 + Math.sin(w1) * .40 * fl, u2 + Math.cos(w1) * .34 * fl);
+      this.aim(B[K.fore], D[K.fD], s * f0, f1 + Math.sin(w1 - .9) * .5 * fl, f2 + Math.cos(w1 - .9) * .35 * fl, u);
+      _q.setFromAxisAngle(D[K.fD], s * p[K.tw] * 1.6); B[K.hand].quaternion.copy(_q);
+      const bend = sp(K.hb, (p[K.wrist] || 0), 140, .5); if (bend) B[K.hand].quaternion.multiply(_q2.setFromAxisAngle(X, bend));
+      let hand = p[K.grip] > .5 ? 'fist' : 'palm'; for (const k of ['purse', 'point', 'ok']) if (p[k + S] > .5 && this.grips[k + S]) hand = k;
       for (const k of HANDS) { const o = this.grips[k + S]; if (o) o.visible = k === hand; }
       const c = Math.sin(rp + (s > 0 ? 0 : Math.PI)), c2 = Math.cos(rp + (s > 0 ? 0 : Math.PI)), L = (a, b) => a + (b - a) * p.run;
       const dx = shift * .4 / (this.pivotY * .95), free = ground * Math.max(0, -s * shift / h) * 9;  // бос аяқтың тізесі сәл бүгіледі
-      const th = this.aim(B['leg' + S], D['t' + S], s * p['t' + S + 0] - dx, L(p['t' + S + 1], -.8), L(p['t' + S + 2] + free * .5, c * .85));
-      const w = this.aim(B['shin' + S], D['s' + S], s * p['s' + S + 0] - dx, L(p['s' + S + 1], -.85), L(p['s' + S + 2] - free * .5, c * .5 - .45 - .4 * c2), th);
-      _q.setFromAxisAngle(X, p['foot' + S] + p.run * (.25 - c * .5)); B['foot' + S].quaternion.copy(w.invert().multiply(_q));
+      const th = this.aim(B[K.leg], D[K.tD], s * p[K.t[0]] - dx, L(p[K.t[1]], -.8), L(p[K.t[2]] + free * .5, c * .85));
+      const w = this.aim(B[K.shin], D[K.sD], s * p[K.s[0]] - dx, L(p[K.s[1]], -.85), L(p[K.s[2]] - free * .5, c * .5 - .45 - .4 * c2), th);
+      _q.setFromAxisAngle(X, p[K.foot] + p.run * (.25 - c * .5)); B[K.foot].quaternion.copy(w.invert().multiply(_q));
     }
 
     this.gaze(p, dt, t); this.face(p, dt, t);
@@ -297,7 +269,7 @@ export class Chef {
     F.browOutL = C(brow * .85 - up(bt) * .22 + cock * .9, -.3, 1.3); F.browOutR = C(brow * .85 - up(bt) * .22 - cock * .35, -.3, 1.3);
     F.squeeze = sp('squeeze', C(C(p.lid, 0, 1) * 1.2 * C(p.squint, 0, 1) + bl * .12, 0, 1), 260, .85);
     for (const m of this.faceMeshes) m.userData.keys.forEach((k, i) => { m.morphTargetInfluences[i] = F[k] || 0; });
-    B.jaw.rotation.x = this.meta.jaw.a * F.jaw;
+    B.jaw.rotation.x = this.meta.jaw.a * F.jaw; if (this.inner) { const on = F.seal < .97 || p.tongue > .01; for (const o of this.inner) o.visible = on; } // ауыз жабық кезде тіс пен тіл салынбайды
     if (this.tongue) { const k = sp('tongue', p.tongue, 130, .6), S = this.meta.mouth.s; this.tongue.position.set(0, k * .030 * S + jaw * .010 * S, k * .095 * S); this.tongue.rotation.x = k * .16 - jaw * .10; this.tongue.scale.set(1, 1, 1 + k * .35); }
 
     // қабақ: қарау бағытына ереді, екі көз бөлек жұмылады

@@ -7,6 +7,10 @@
 .mate:hover .mate__name { transform: translateY(-.08em) rotate(-3deg); }
 .mate__text { max-width: 25ch; min-height: 2.8em; font-weight: 600; text-wrap: balance; }
 .mate--aisha { color: #000; }
+/* 3D іске қосылғанда фонды canvas салады, оған дейін CSS */
+body:not(.is-live) .mate--aisha { background: var(--mustard); }
+body:not(.is-live) .mate--bake { background: var(--basil); }
+body:not(.is-live) .mate--toqash { background: var(--red); }
 
 @media (max-aspect-ratio: 21/20) {
   .crew { grid-template-columns: 1fr; }

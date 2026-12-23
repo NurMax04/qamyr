@@ -1,11 +1,13 @@
 // Көше қозғалысы: такси, хэтчбек, «буханка» фургон. Модельдер _src/cars.py арқылы мүсінделген.
 import * as THREE from 'three';
-import { loadPack, geometry } from './chef.js';
-import { patchChef } from './materials.js';
+import { geometry } from './chef.js';
+import { patchChef, Phys } from './materials.js';
+import { bake, url } from '../bake.js';
+import { LITE } from '../tier.js';
 import { noise } from './acts.js';
 import { blob } from './studio.js';
 
-const PM = (o) => new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0, ...o });
+const PM = (o) => Phys({ vertexColors: true, metalness: 0, ...o });
 
 /* Терезе, есік жігі, такси шахматы: торға сыймайтын дәл сызықтар шейдерде салынады.
    Терезе — [осі, көпбұрыш, бұрыш радиусы, шарт]. x: бүйір (x,y), z: алдыңғы/артқы (|z|,y). */
@@ -20,7 +22,7 @@ const winG = (kind) => `float smx(float a, float b, float k){ float h = max(k - 
   float winSide(vec2 q){ return ${WIN[kind].filter((w) => w[0] === 'x').map((w) => polyG('q.x', 'q.y', w[1], w[2])).reduce((a, b) => (a ? `min(${a}, ${b})` : b), '')}; }
   float winAll(vec3 p){ float a = abs(p.z), d = max(winSide(p.xy), .35 - a); ${WIN[kind].filter((w) => w[0] === 'z').map((w) => `d = min(d, max(${polyG('a', 'p.y', w[1], w[2])}, ${w[3]}));`).join(' ')} return d; }`;
 const LINES = {
-  sedan: `if (az > .5 && y > .30 && y < .90) { ln = min(ln, abs(x + .12)); ln = min(ln, abs(x - .64 - .05*smoothstep(.75, .3, y))); if (y > .70) ln = min(ln, abs(x + .90)); } if (y > .78 && x > .98) ln = min(ln, abs(az - .57)); if (y > .74 && x < -1.26) ln = min(ln, abs(az - .57));`,
+  sedan: `if (az > .5 && y > .30 && y < .90) { ln = min(ln, abs(x + .12)); ln = min(ln, abs(x - .64 - .05*(1. - smoothstep(.3, .75, y)))); if (y > .70) ln = min(ln, abs(x + .90)); } if (y > .78 && x > .98) ln = min(ln, abs(az - .57)); if (y > .74 && x < -1.26) ln = min(ln, abs(az - .57));`,
   hatch: `if (az > .45 && y > .32 && y < .95) { ln = min(ln, abs(x + .19)); ln = min(ln, abs(x - .55)); } if (y > .60 && x > .78) ln = min(ln, abs(az - .36 - .12*(1.35 - x)));`,
   van: `if (az > .5 && y > .36 && y < 1.50) { ln = min(ln, abs(x - .64)); ln = min(ln, abs(x - 1.34)); } if (az > .5 && x > .64 && x < 1.34) ln = min(ln, abs(y - 1.50)); if (x < -1.5) ln = min(ln, az);`,
 };
@@ -41,7 +43,7 @@ function paint(kind, color, { check = false, two = null } = {}) {
           diffuseColor.rgb *= 1. - .85*(1. - smoothstep(.006, .006 + fw*1.5, ln)); diffuseColor.rgb *= mix(vec3(.74, .70, .66), vec3(1.), smoothstep(.22, .55, y + .10*fbm(vBp*6.)));
           float ar = min(length(vec2(x - ${f(A[0])}, y - ${f(A[2] - .085)})), length(vec2(x - ${f(A[1])}, y - ${f(A[2] - .085)}))) - ${f(A[2])}; float arch = 1. - smoothstep(.010 - fw, .010 + fw, ar); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.010), arch); archK = arch;
           float wd = winAll(vBp); float seal = 1. - smoothstep(.026 - fw, .026 + fw, wd); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.014), seal);
-          glassK = 1. - smoothstep(-fw, fw, wd); rimH = smoothstep(.030, .0, wd)*.6 - smoothstep(.004, -.022, wd)*.6;
+          glassK = 1. - smoothstep(-fw, fw, wd); rimH = (1. - smoothstep(.0, .030, wd))*.6 - (1. - smoothstep(-.022, .004, wd))*.6;
           if (glassK > .001) { // әйнек арқылы салонды көреміз: қарсы терезе, жүргізуші, орындық
             vec3 d = normalize(vBp - vEye); vec3 c = mix(vec3(.020, .026, .030), vec3(.050, .062, .068), smoothstep(.9, 1.4, y)); float zt = sign(d.z)*.60, t = (zt - vBp.z)/(abs(d.z) < 1e-3 ? 1e-3 : d.z);
             vec2 h = vBp.xy + d.xy*t; if (t > 0.) c = mix(c, vec3(.40, .50, .53), 1. - smoothstep(-.012, .012, winSide(h)));
@@ -64,14 +66,15 @@ function rubber() {
 }
 
 const text = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
-const decal = (map, w, h, o = {}) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshPhysicalMaterial({ map, transparent: true, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2, ...o })); m.receiveShadow = true; return m; };
+const decal = (map, w, h, o = {}) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), Phys({ map, transparent: true, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2, ...o })); m.receiveShadow = true; return m; };
 const plate = (num) => text(512, 112, (g, w, h) => { g.fillStyle = '#f4f2ec'; g.beginPath(); g.roundRect(2, 2, w - 4, h - 4, 14); g.fill(); g.lineWidth = 6; g.strokeStyle = '#1a1a1a'; g.stroke(); g.fillStyle = '#1b8fb8'; g.fillRect(14, 14, 44, h - 28); g.fillStyle = '#141414'; g.font = '700 84px "Golos Text", sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillText(num, w * .49, h * .56); g.fillRect(w - 112, 10, 4, h - 20); g.font = '700 70px "Golos Text", sans-serif'; g.fillText('02', w - 58, h * .56); });
 
 export async function loadCars(base) {
-  const [meta, buf] = await loadPack(base + 'cars');
-  const geo = Object.fromEntries(Object.entries(meta).map(([n, m]) => [n, m.parts.map((e) => ({ n: e.n, m: e.m, g: geometry(e, buf) }))]));
+  const meta = await bake('cars', [url(base + (LITE ? 'cars-m' : 'cars'))], { lane: 1 });
+  const geo = Object.fromEntries(Object.entries(meta).map(([n, m]) => [n, m.parts.map((e) => ({ n: e.n, m: e.m, g: geometry(e) }))]));
   const M = {
     chrome: patchChef(PM({ metalness: .95, roughness: .20, envMapIntensity: 1.25 }), 'gloss'),
+    hub: patchChef(PM({ metalness: .95, roughness: .20, envMapIntensity: 1.25 }), 'gloss'), // дөңгелек табағы: телефонда InstancedMesh, сондықтан бөлек
     rubber: rubber(),
     lamp: patchChef(PM({ roughness: .16, clearcoat: 1, emissive: new THREE.Color('#ffe9b0'), emissiveIntensity: .30 }), 'gloss'),
     sign: patchChef(PM({ roughness: .4, clearcoat: .5, emissive: new THREE.Color('#ffd35a'), emissiveIntensity: .35 }), 'gloss'),
@@ -83,7 +86,7 @@ export async function loadCars(base) {
     const g = new THREE.Group(), body = new THREE.Group(), md = meta[kind]; g.add(body); const tl = tail();
     const mats = { ...M, paint: paint(kind, color, opt), tail: tl };
     for (const p of geo[kind]) { if ((p.n === 'sign' && !opt.taxi) || (p.n === 'rack' && !opt.rack)) continue; const o = new THREE.Mesh(p.g, mats[p.m]); o.castShadow = /body|sign|rack/.test(p.n); o.receiveShadow = true; body.add(o); }
-    const wheels = []; for (const x of md.wx) for (const s of [1, -1]) { const w = new THREE.Group(); w.position.set(x, md.r, s * md.wz); w.scale.setScalar(md.r / .345); for (const p of geo.wheel) { const o = new THREE.Mesh(p.g, M[p.m]); o.castShadow = p.n === 'tyre'; o.receiveShadow = true; w.add(o); } g.add(w); wheels.push(w); }
+    const wheels = []; for (const x of md.wx) for (const s of [1, -1]) { const w = new THREE.Group(); w.position.set(x, md.r, s * md.wz); w.scale.setScalar(md.r / .345); for (const p of geo.wheel) { const o = new THREE.Mesh(p.g, M[p.m === 'chrome' ? 'hub' : p.m]); o.castShadow = p.n === 'tyre'; o.receiveShadow = true; w.add(o); } g.add(w); wheels.push(w); }
     // нөмір
     const pl = plate(opt.num || '035 QMR'); for (const s of [1, -1]) { const d = decal(pl, .46, .10, { transparent: false }); d.position.set(s * (md.L + (kind === 'hatch' ? .112 : .150)), kind === 'van' ? .40 : .435, 0); d.rotation.y = s * Math.PI / 2; body.add(d); }
     if (opt.taxi) { const t = text(512, 160, (c, w, h) => { c.fillStyle = '#17130c'; c.font = '800 128px "Golos Text", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ТАКСИ', w / 2, h * .54); }); for (const s of [1, -1]) { const d = decal(t, .50, .156); d.position.set(-.20, 1.535, s * .1315); d.rotation.y = s > 0 ? 0 : Math.PI; body.add(d); } }
@@ -101,33 +104,40 @@ const LANES = {
   far: { z: -7.55, v: -11.5, span: 46, from: -32, back: true },
 };
 export class Traffic {
-  constructor(make, { mobile = false } = {}) {
+  constructor(make) {
     const g = this.g = new THREE.Group(); g.visible = false;
     const nan = (text) => text(1024, 292, (c, w, h) => { c.fillStyle = '#7a3d12'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'italic 800 188px Piazzolla, serif'; c.fillText('Ыстық нан', w * .5, h * .42); c.font = '600 52px "Golos Text", sans-serif'; c.fillText('таңғы 6-дан', w * .5, h * .88); });
     // [түрі, бояуы, баптауы, жолақ, жолақтағы орны (м)]
     const LIST = [
       ['sedan', '#f5b400', { taxi: true, check: true, num: '777 TAX' }, 'near', 0], ['hatch', '#cf2b1f', { num: '102 ALA' }, 'near', 11.5], ['hatch', '#1f8fa8', { num: '350 AST' }, 'near', 22.5],
       ['van', '#f0dfba', { two: '#e8742c', side: nan, rack: true, num: '006 NAN' }, 'jam', 0], ['sedan', '#5a8f3c', { num: '450 PEC' }, 'jam', 8.6], ['hatch', '#efc64a', { num: '035 MIN' }, 'jam', 17.4], ['sedan', '#e9e4da', { num: '727 ALM' }, 'jam', 25.6],
-      ['sedan', '#2f5fb3', { num: '018 TOQ' }, 'far', 0], ...(mobile ? [] : [['hatch', '#cf2b1f', { num: '220 QAR' }, 'jam', 33.6], ['van', '#3f8f7c', { two: '#f3ead6', num: '003 BAK' }, 'far', 16], ['hatch', '#d9772e', { num: '911 SUT' }, 'far', 31]]),
+      ['sedan', '#2f5fb3', { num: '018 TOQ' }, 'far', 0], ...(LITE ? [] : [['hatch', '#cf2b1f', { num: '220 QAR' }, 'jam', 33.6], ['van', '#3f8f7c', { two: '#f3ead6', num: '003 BAK' }, 'far', 16], ['hatch', '#d9772e', { num: '911 SUT' }, 'far', 31]]),
     ];
     this.cars = LIST.map(([k, col, opt, lane, o]) => { const c = make(k, col, opt), l = LANES[lane]; Object.assign(c.userData, { l, o, jam: lane === 'jam' }); if (l.back) c.rotation.y = Math.PI; g.add(c); return c; });
+    if (LITE) { // барлық дөңгелек бір InstancedMesh-те: 60 сызудың орнына 2
+      const W = this.cars.flatMap((c) => c.userData.wheels.map((w) => [c, w])); this.wheels = W;
+      this.rims = W[0][1].children.map((o) => { const m = new THREE.InstancedMesh(o.geometry, o.material, W.length); m.castShadow = o.castShadow; m.receiveShadow = true; m.frustumCulled = false; g.add(m); return m; }); for (const [, w] of W) w.clear();
+    }
     // жол сызығы: үш қатар үзік сызық
     const dm = new THREE.MeshBasicMaterial({ color: '#ddd7cf', toneMapped: false }), dg = new THREE.PlaneGeometry(1.5, .16).rotateX(-Math.PI / 2);
     this.rows = [-6.15, -3.45, 3.95]; this.N = 17; this.dash = new THREE.InstancedMesh(dg, dm, this.rows.length * this.N); this.dash.frustumCulled = false; this.dash.renderOrder = -2; g.add(this.dash);
   }
   /** k: 0 — көше бос, 1 — қозғалыс жүріп жатыр, 2 — тарап кетті. V — аспаздардың жүгіру жылдамдығы. */
-  frame(k, time, V = 6.4) {
+  frame(k, time, V = 6.4, camera) {
     const on = this.g.visible = k > .005 && k < 1.995; if (!on) return;
     const go = (1 - Math.min(k, 1)) * 34 - Math.max(k - 1, 0) * 34, m = Frame.m, mod = (a, n) => ((a % n) + n) % n;
+    if (camera) _fr.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const c of this.cars) {
       const u = c.userData, l = u.l, jam = u.jam ? Math.sin(time * .9 + u.ph) * .55 : 0, vJam = u.jam ? Math.cos(time * .9 + u.ph) * .5 : 0; // кептелісте тоқтап-қозғалады
       const dir = l.v > 0 ? -1 : 1; c.position.set(l.from + mod(l.v * time + u.o, l.span) + jam + go * dir, 0, l.z);
+      _sp.center.set(c.position.x, .8, l.z); c.visible = !camera || _fr.intersectsSphere(_sp); // кадрға кірмеген көлік пен оның көлеңкесі салынбайды
       const ground = l.back ? -l.v - V : V + l.v + vJam; u.roll = (u.roll || 0) - ground / u.r * Math.min(.05, Math.max(0, time - (u.t ?? time))); u.t = time;
       for (const w of u.wheels) w.rotation.z = u.roll;
       const acc = u.jam ? -Math.sin(time * .9 + u.ph) : 0; u.body.rotation.z = acc * .012 + noise(time * 2.3 + u.ph) * .008; u.body.rotation.x = noise(time * 1.7 + u.ph * 2) * .012; u.body.position.y = noise(time * 4.1 + u.ph) * .016 + (u.jam ? Math.sin(time * 38 + u.ph) * .0025 : 0);
       u.tail.emissiveIntensity = acc < -.15 ? .85 : .10;
     }
+    if (this.rims) { let q = 0; for (const [c, w] of this.wheels) { if (!c.visible) continue; if (w === c.userData.wheels[0]) c.updateMatrix(); w.updateMatrix(); m.multiplyMatrices(c.matrix, w.matrix); for (const r of this.rims) r.setMatrixAt(q, m); q++; } for (const r of this.rims) { r.count = q; r.instanceMatrix.needsUpdate = true; } }
     const n = this.N, P = 2.9; this.rows.forEach((z, r) => { for (let i = 0; i < n; i++) this.dash.setMatrixAt(r * n + i, m.makeTranslation(15 - mod(V * time + i * P, n * P) + go, .003, z)); }); this.dash.instanceMatrix.needsUpdate = true;
   }
 }
-const Frame = { m: new THREE.Matrix4() };
+const Frame = { m: new THREE.Matrix4() }, _fr = new THREE.Frustum(), _sp = new THREE.Sphere(new THREE.Vector3(), 3.6);

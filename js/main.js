@@ -55,7 +55,7 @@ export async function start(shop, pct) {
   const secs = ['menu', 'crew', 'places'].map($); let lastY = scrollY, up = false;
   const header = () => {
     const y = scrollY, past = y > story.trigger.end + 40; if (Math.abs(y - lastY) > 4) { up = y < lastY; lastY = y; }
-    const atTop = secs.some((n) => Math.abs(n.getBoundingClientRect().top) < 56);
+    const atTop = secs.some((n) => { const t = n.getBoundingClientRect().top; return t < 2 && t > -56; }); // бөлімнің өз төбесінде ғана мөлдір, басқа жерде мәтіннің үстіне шықпауы үшін ақ фонмен
     body.classList.toggle('hdr-hide', past && !up && !atTop); body.classList.toggle('hdr-solid', past && up && !atTop);
   };
   addEventListener('scroll', header, { passive: true });
@@ -72,11 +72,12 @@ export async function start(shop, pct) {
   });
 
   /* ── өлшем ── */
-  let W = 0, H = 0; const canvas = $('gl');
-  let ratio = renderer.getPixelRatio(), stale = true; // өлшем кадр басында ғана ауысады, сонда canvas жыпылықтамайды
-  const resize = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (w !== W || h !== H) { W = w; H = h; stale = true; story.trigger.measure(H); } };
-  const fit = () => { if (!stale) return; stale = false; renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); };
-  addEventListener('resize', resize); new ResizeObserver(resize).observe(canvas); resize(); // айналдыру жолағы шыққанда да өлшем жаңарады
+  /* Canvas экранға емес, бетке бекітілген (.pin ішінде): скроллды браузердің өзі жылжытады да, 3D мәтіннен ешқашан қалып қоймайды.
+     Биіктігі экраннан M-ге жоғары-төмен артық. Орны (ty) сол қор таусылғанда ғана ауысады. */
+  let W = 0, H = 0, M = 0, CH = 0, ty = 0, ratio = renderer.getPixelRatio(), stale = true; const canvas = $('gl'), pin = $('pin');
+  const resize = () => { const w = pin.clientWidth, h = pin.clientHeight; if (w === W && h === H) return; W = w; H = h; M = Math.round(h * (LITE ? .3 : .12)); CH = H + 2 * M; stale = true; canvas.style.top = -M + 'px'; canvas.style.height = CH + 'px'; story.trigger.measure(H); };
+  const fit = () => { if (!stale) return; stale = false; renderer.setPixelRatio(ratio); renderer.setSize(W, CH, false); }; // өлшем кадр басында ғана ауысады, сонда canvas жыпылықтамайды
+  addEventListener('resize', resize); new ResizeObserver(resize).observe(pin); resize(); // айналдыру жолағы шыққанда да өлшем жаңарады
 
   /* ── дайындық: шейдер мен текстура айналдырып бара жатқанда емес, осы жерде жүктеледі ── */
   await menu.prepare(); await compile(renderer, main.scene, main.camera); pct(.9); await compile(renderer, menu.scene, menu.camera); pct(.94);
@@ -84,41 +85,48 @@ export async function start(shop, pct) {
   fit(); story.box.userData.note(true); await warm(renderer, main.scene, main.camera); story.box.userData.note(false); await warm(renderer, menu.scene, menu.camera); pct(.97);
 
   /* ── кадр ── */
-  const secMenu = $('menu'), secCrew = $('crew'), clip = (r) => r.bottom > 0 && r.top < H;
-  const draw = (scene, camera, top, bottom) => { const t = Math.max(0, top), b = Math.min(H, bottom); if (b <= t) return; renderer.setViewport(0, H - (top + H), W, H); renderer.setScissor(0, H - b, W, b - t); renderer.setScissorTest(true); renderer.clearDepth(); renderer.render(scene, camera); };
+  const secMenu = $('menu'), secCrew = $('crew');
+  let cTop = 0; // canvas төбесінің экрандағы орны
+  const draw = (scene, camera, top, bottom) => { const a = top - cTop, t = Math.max(0, a), b = Math.min(CH, bottom - cTop); if (b <= t) return; renderer.setViewport(0, CH - (a + H), W, H); renderer.setScissor(0, CH - b, W, b - t); renderer.setScissorTest(true); renderer.clearDepth(); renderer.render(scene, camera); };
+  /** Canvas-тың беттегі орны. off — тарихтан әрі қанша айналдырылды, v — скролл жылдамдығы (px/мс). Жүріп бара жатқан жаққа қарай көбірек қор қалдырамыз. */
+  const place = (off, v) => {
+    const lead = Math.min(Math.abs(v) * 70 + 8, 1.7 * M), up = v < 0 ? lead : 8, down = v > 0 ? lead : 8; let y = ty; const t = ty - off - M;
+    if (!off) y = 0; else if (t > -up || t + CH < H + down) y = off + Math.round(Math.sign(v) * M * .8 * Math.min(1, Math.abs(v) / .8));
+    if (y !== ty) { ty = y; canvas.style.transform = ty ? `translate3d(0,${ty}px,0)` : ''; } cTop = ty - off - M; return [up, down];
+  };
   const top = renderer.getPixelRatio(), gov = new Governor((LITE ? [2, 1.75, 1.5, 1.3, 1.12, .96, .82, .7].map((r) => Math.min(r, top)) : [1, .87, .76, .66].map((k) => Math.max(top * k, 1))).filter((x, i, a) => !i || a[i - 1] - x > .01), (r) => { ratio = r; stale = true; });
-  let time = 0, wasLive = true, seenY = -1, still = 0, odd = false;
+  let time = 0, wasLive = true, seenY = -1, still = 0, nth = 0, vel = 0; const drawn = {};
   const tick = (_, ms) => {
     const dt = Math.min(ms / 1000, .05); time += dt;
     const k = 1 - Math.exp(-dt * 6); ptr.x += (ptr.tx - ptr.x) * k; ptr.y += (ptr.ty - ptr.y) * k;
-    const off = Math.max(0, scrollY - story.trigger.end), storyOn = off < H, rm = secMenu.getBoundingClientRect(), rc = secCrew.getBoundingClientRect(), menuOn = clip(rm), crewOn = clip(rc);
-    if (scrollY !== seenY) { seenY = scrollY; still = 0; } else still += ms; gov.frame(ms, still > 700); fit();
+    const y = scrollY, off = Math.max(0, y - story.trigger.end); if (seenY < 0) seenY = y;
+    vel += ((y - seenY) / Math.max(ms, 4) - vel) * .5; if (y !== seenY) { seenY = y; still = 0; } else { still += ms; if (still > 120) vel = 0; } gov.frame(ms, still > 700); fit();
+    const [up, down] = place(off, vel), rm = secMenu.getBoundingClientRect(), rc = secCrew.getBoundingClientRect(), seen = (q) => q.bottom > -up && q.top < H + down;
+    // аспаздар бір мезетте бір ғана сахнада тұра алады: экранда көрініп тұрғанына, екеуі де көрінбесе — баратын жағына
+    const inStory = off < H || (rc.top >= H && vel < 0), storyOn = inStory && off < H + up, menuOn = seen(rm), crewOn = !inStory && seen(rc);
     const live = storyOn || menuOn || crewOn; if (!live && !wasLive) return; wasLive = live;
     // екі бөлім қатар көрінгенде көлеңке кезектесіп жаңарады: кадр екі есе ауырламайды
-    const two = storyOn + menuOn + crewOn > 1; odd = !odd; const shade = (k) => { renderer.shadowMap.autoUpdate = !two; if (two && odd === k) renderer.shadowMap.needsUpdate = true; };
+    const two = storyOn + menuOn + crewOn > 1; nth++; const shade = (k) => { if (two && nth - (drawn[k] ?? -9) < 3 && (nth & 1) === (k === 'menu' ? 1 : 0)) return; renderer.shadowMap.needsUpdate = true; drawn[k] = nth; }; // көп тұрып қалған көлеңке бірден жаңарады
     renderer.setScissorTest(false); renderer.clear();
-    if (off !== ptr.off) { ptr.off = off; const tr = `translate3d(0,${-Math.min(off, H + 10)}px,0)`; back.style.transform = tr; front.style.transform = tr; back.style.visibility = front.style.visibility = storyOn ? '' : 'hidden'; }
-    if (crewOn && !storyOn) crew.enter(); else crew.leave(story.world);
+    if (crewOn) crew.enter(); else crew.leave(story.world);
     if (storyOn) {
       ray.setFromCamera(new THREE.Vector2(ptr.x, -ptr.y), main.camera); if (!ray.ray.intersectPlane(plane, eye)) eye.set(0, 1.5, 8); for (const c of Object.values(chefs)) c.eyeT.copy(eye);
-      story.follow(dt); story.frame(dt, time, main.camera, W, H, ptr); shade(true); draw(main.scene, main.camera, -off, H - off);
+      story.follow(dt); story.frame(dt, time, main.camera, W, H, ptr); shade('story'); draw(main.scene, main.camera, -off, H - off);
     } else body.classList.remove('is-dark');
-    if (menuOn) { if (rm.top < H * .55) menu.enter(); menu.frame(dt, time, W, H, ptr); shade(false); draw(menu.scene, menu.camera, rm.top, rm.top + Math.max(rm.height, H)); }
-    if (crewOn && !storyOn) { crew.frame(dt, time, W, H, { x: ptr.x * W / 2, y: -ptr.y * H / 2 }); renderer.setViewport(0, 0, W, H); renderer.setScissorTest(true);
-      for (const m of crew.mates) { const q = m.el.getBoundingClientRect(), y0 = Math.max(0, q.top), y1 = Math.min(H, q.bottom); if (y1 <= y0) continue; renderer.setScissor(Math.floor(q.left), H - y1, Math.ceil(q.width) + 1, y1 - y0); renderer.setClearColor(m.color, 1); renderer.clear(); }
-      renderer.setClearColor(0xffffff, 0); shade(true); const t = Math.max(0, rc.top), b = Math.min(H, rc.bottom); renderer.setScissor(0, H - b, W, b - t); renderer.render(crew.scene, crew.camera); }
+    if (menuOn) { if (rm.top < H * .55) menu.enter(); menu.frame(dt, time, W, H, ptr); shade('menu'); draw(menu.scene, menu.camera, rm.top, rm.top + Math.max(rm.height, H)); }
+    if (crewOn) { crew.frame(dt, time, W, H, { x: ptr.x * W / 2, y: -ptr.y * H / 2 }, cTop, CH); shade('crew'); renderer.setViewport(0, 0, W, CH); const t = Math.max(0, rc.top - cTop), b = Math.min(CH, rc.bottom - cTop); if (b > t) { renderer.setScissorTest(true); renderer.setScissor(0, CH - b, W, b - t); renderer.render(crew.scene, crew.camera); } }
     const hot = crewOn && rc.top < 40 && rc.bottom > 40; if (hot !== ptr.hot) { ptr.hot = hot; body.classList.toggle('on-crew', hot); }
     window.qamyr?.after?.();
   };
   /* ── бастапқы сапа: сынап сызып көріп, телефон 10 мс ішінде үлгеретін ажыратымдылықты таңдаймыз (k — пиксельдің, c — қалғанының бағасы) ── */
   if (LITE) {
-    const gl = renderer.getContext(), px = new Uint8Array(4), shot = (r, t) => { renderer.setPixelRatio(r); renderer.setSize(W, H, false); story.head.t = t; story.frame(0, 0, main.camera, W, H, ptr); renderer.setScissorTest(false); let best = 1e9; for (let i = 0; i < 3; i++) { const t0 = performance.now(); renderer.clear(); renderer.render(main.scene, main.camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); best = Math.min(best, performance.now() - t0); } return best; }; // үшеуінің ең жақсысы: кездейсоқ кідіріс өлшемді бұзбайды
+    const gl = renderer.getContext(), px = new Uint8Array(4), shot = (r, t) => { renderer.setPixelRatio(r); renderer.setSize(W, CH, false); renderer.setViewport(0, M, W, H); story.head.t = t; story.frame(0, 0, main.camera, W, H, ptr); renderer.setScissorTest(false); let best = 1e9; for (let i = 0; i < 3; i++) { const t0 = performance.now(); renderer.clear(); renderer.render(main.scene, main.camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); best = Math.min(best, performance.now() - t0); } return best; }; // үшеуінің ең жақсысы: кездейсоқ кідіріс өлшемді бұзбайды
     shot(.5, 19.4); const a = shot(.5, 19.4); await breathe(); const b = shot(1, 19.4), k = Math.max(b - a, 0) / .75, c = Math.max(a - k * .25, 0); await breathe();
     const room = Math.max(10 - c, 5);
     if (c + k * gov.levels.at(-1) ** 2 > 55) throw new Error(`видеокарта үлгермейді (${Math.round(b)} мс/кадр)`); // слайд-шоу болғанша, қарапайым бет жақсы
     let i = 0; while (i < gov.levels.length - 1 && k * gov.levels[i] ** 2 > room) i++; gov.go(i); gov.bench = [a, b]; ratio = gov.ratio; stale = true; story.head.t = story.trigger.progress * END; story.last = null; fit();
   }
-  gsap.ticker.lagSmoothing(500, 33); gsap.ticker.add(tick); pct(1);
+  renderer.shadowMap.autoUpdate = false; gsap.ticker.lagSmoothing(500, 33); gsap.ticker.add(tick); pct(1);
   requestAnimationFrame(() => { body.classList.add('is-live'); setTimeout(() => $('poster').remove(), 600); });
   if (location.hash.length > 1) { const el = document.querySelector(location.hash); if (el && el.id !== 'top') scrollTo({ top: el.offsetTop, behavior: 'instant' }); }
   Object.assign(window, { qamyr: { gov, story, menu, crew, chefs, renderer, goto: (t) => { scrollTo({ top: story.scrollFor(t), behavior: 'instant' }); story.head.t = t; } } });

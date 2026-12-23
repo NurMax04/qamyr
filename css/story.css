@@ -1,5 +1,6 @@
 .story { height: 1712vh; } /* END × VH + 100, js/story.js */
-.stage { position: fixed; inset: 0; height: 100vh; height: 100svh; pointer-events: none; will-change: transform; }
+.pin { position: sticky; top: 0; z-index: 1; height: 100vh; height: 100lvh; pointer-events: none; }
+.stage { position: absolute; inset: 0; height: 100vh; height: 100svh; }
 .stage--back { z-index: 0; height: 100vh; height: 100lvh; }
 .stage--front { z-index: 3; }
 

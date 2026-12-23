@@ -39,7 +39,7 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 .cta:hover { transform: translateY(-2px) rotate(-1deg); }
 .cta:active { transform: translateY(2px) scale(.98); box-shadow: inset 0 0 0 rgb(0 0 0 / .18), inset 0 .1em .3em rgb(0 0 0 / .25); }
 
-.gl { position: fixed; inset: 0; width: 100%; height: 100vh; height: 100lvh; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .35s; }
+.gl { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .35s; }
 .is-live .gl { opacity: 1; }
 main, .footer { position: relative; z-index: 2; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -48,7 +48,7 @@ main, .footer { position: relative; z-index: 2; }
 .nojs { position: fixed; inset: auto 0 0; z-index: 90; padding: 1rem; background: var(--red); color: #fff; text-align: center; }
 
 /* 3D ашылғанша көрінетін сурет. Өлшемі мен орны js/story.js → camera() формуласымен бірдей, сондықтан 3D-ге ауысқаны байқалмайды. */
-.poster { --h: calc(100 * var(--lvh) * var(--k, 1)); position: fixed; z-index: 1; left: calc(69% - var(--h) * .5); top: calc(52 * var(--lvh) - var(--h) * .4); width: var(--h); pointer-events: none; transition: opacity .3s .12s; }
+.poster { --h: calc(100 * var(--lvh) * var(--k, 1)); position: absolute; z-index: 1; left: calc(69% - var(--h) * .5); top: calc(52 * var(--lvh) - var(--h) * .4); width: var(--h); pointer-events: none; transition: opacity .3s .12s; }
 @media (max-aspect-ratio: 8/5) { .poster { --k: .87; } }
 @media (max-aspect-ratio: 4/3) { .poster { --k: .765; } }
 @media (max-aspect-ratio: 21/20) { .poster { --h: min(100vw, 85.8 * var(--lvh)); left: calc(50% - var(--h) * .5); top: calc(63 * var(--lvh) - var(--h) * .5); } }
@@ -58,7 +58,6 @@ main, .footer { position: relative; z-index: 2; }
 /* 3D жоқ: сурет пен мәзір ғана */
 .no-3d .stage--front .steps { display: none; }
 .no-3d .story { height: 100vh; height: 100lvh; }
-.no-3d .stage, .no-3d .poster { position: absolute; }
 .no-3d .beat:not(.beat--hero) { display: none; }
 .no-3d .gl, .no-3d .menu__view { display: none; }
 .no-3d .header { position: absolute; }

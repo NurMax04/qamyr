@@ -25,7 +25,8 @@ export class Menu {
 
   enter() {
     if (this.shown) return; this.shown = true;
-    gsap.fromTo(this.v, { y: 7, rx: -1.2, spin: -3 }, { y: 0, rx: 0, spin: 0, duration: 1.1, ease: 'bounce.out' }); this.drop(this.cur, .55);
+    const low = innerWidth < innerHeight; gsap.fromTo(this.v, low ? { y: 2.6, rx: -.5, spin: -2 } : { y: 7, rx: -1.2, spin: -3 }, // телефонда атаулардың үстімен құламасын
+      { y: 0, rx: 0, spin: 0, duration: 1.1, ease: 'bounce.out' }); this.drop(this.cur, .55);
   }
   drop(set, delay = 0) { const o = { p: 0 }; set.g.visible = true; set.set(0, 0); set.tw?.kill(); set.tw = gsap.to(o, { p: 1, delay, duration: 1.25, ease: 'none', onUpdate: () => set.set(o.p, 0) }); }
 

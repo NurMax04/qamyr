@@ -5,17 +5,13 @@ const $ = (id) => document.getElementById(id), body = document.body, q = new URL
 history.scrollRestoration = 'manual';
 const shop = initShop(), hint = $('hint'), idle = hint.textContent;
 
-/* 3D дайын болғанша: тарихтан әрі айналдырса, бекітілген қабаттар бірге жылжиды */
-const layers = ['stageBack', 'stageFront', 'poster'].map($), story = $('story');
-const follow = () => { const off = Math.max(0, scrollY - (story.offsetTop + story.offsetHeight - innerHeight)); for (const l of layers) { l.style.transform = off ? `translate3d(0,${-off}px,0)` : ''; l.style.visibility = off > innerHeight * 1.2 ? 'hidden' : ''; } };
-addEventListener('scroll', follow, { passive: true });
-const settled = () => removeEventListener('scroll', follow);
+const story = $('story'), front = $('stageFront');
 
 /** 3D ашылмаса: сурет пен мәзір қалады. */
 function flatten(err) {
-  if (err) console.warn('[qamyr] 3D өшірілді:', err); settled(); const y = scrollY, h = story.offsetHeight;
-  for (const l of [...layers, story]) l.style.cssText = ''; hint.textContent = idle; body.classList.remove('is-dark', 'is-live'); body.classList.add('no-3d');
-  for (const n of document.querySelectorAll('.beat, .beat *')) n.removeAttribute('style'); layers[1].classList.remove('is-end'); layers[1].classList.add('is-hero');
+  if (err) console.warn('[qamyr] 3D өшірілді:', err); const y = scrollY, h = story.offsetHeight;
+  story.style.cssText = $('stageBack').style.cssText = ''; hint.textContent = idle; body.classList.remove('is-dark', 'is-live'); body.classList.add('no-3d');
+  for (const n of document.querySelectorAll('.beat, .beat *')) n.removeAttribute('style'); front.classList.remove('is-end'); front.classList.add('is-hero');
   // тарих бөлімі қысқарады: адам қай жерде тұрса, сол жерде қалсын
   const cut = h - story.offsetHeight; if (y > h - innerHeight) scrollTo({ top: y - cut, behavior: 'instant' }); else if (y > innerHeight * .3) scrollTo({ top: story.offsetHeight, behavior: 'instant' });
 }
@@ -26,7 +22,7 @@ function start() {
   return going ||= (async () => {
     for (const f of FILES) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = `js/${f}.js`; document.head.append(l); }
     hint.innerHTML = 'Қамыр ашып жатыр <b>0%</b>'; const pct = hint.querySelector('b');
-    const { start } = await import('./main.js'); await start(shop, (k) => { pct.textContent = Math.round(k * 100) + '%'; }); settled(); hint.textContent = idle;
+    const { start } = await import('./main.js'); await start(shop, (k) => { pct.textContent = Math.round(k * 100) + '%'; }); hint.textContent = idle;
   })().catch(flatten);
 }
 

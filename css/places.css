@@ -1,4 +1,4 @@
-.places { display: grid; grid-template-columns: 5fr 6fr; gap: clamp(2.5rem, 6vw, 7rem); padding: clamp(5rem, 14vh, 9rem) var(--pad); background: #fff; }
+.places { position: relative; z-index: 2; display: grid; grid-template-columns: 5fr 6fr; gap: clamp(2.5rem, 6vw, 7rem); padding: clamp(5rem, 14vh, 9rem) var(--pad); background: #fff; }
 .places .duo { --fs-duo: clamp(2.75rem, 5.6vw, 6.8rem); }
 .places__list { display: grid; gap: clamp(1.6rem, 4vh, 2.8rem); }
 .place { display: grid; grid-template-columns: 1fr auto; column-gap: 2rem; align-items: baseline; }

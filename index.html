@@ -12,6 +12,10 @@
   <meta property="og:title" content="Qamyr — үш аспаз, бір пицца">
   <meta property="og:description" content="Төмен айналдырыңыз да, пиццаны өзіңіз пісіріңіз.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="canonical" href="https://nurmax04.github.io/qamyr/">
+  <link rel="alternate" hreflang="kk" href="https://nurmax04.github.io/qamyr/">
+  <link rel="alternate" hreflang="ru" href="https://nurmax04.github.io/qamyr/ru/">
+  <link rel="alternate" hreflang="x-default" href="https://nurmax04.github.io/qamyr/">
 
   <link rel="preload" as="image" href="assets/hero-m.webp" type="image/webp" media="(max-aspect-ratio: 21/20)" fetchpriority="high">
   <link rel="preload" as="image" href="assets/hero.webp" type="image/webp" media="not all and (max-aspect-ratio: 21/20)" fetchpriority="high">
@@ -34,6 +38,7 @@
   <link rel="modulepreload" href="js/shop.js">
   <link rel="modulepreload" href="js/cart.js">
   <link rel="modulepreload" href="js/data.js">
+  <link rel="modulepreload" href="js/i18n.js">
   <script type="module" src="js/boot.js"></script>
 </head>
 <body>
@@ -46,7 +51,10 @@
       <a href="#crew">Аспаздар</a>
       <a href="#places">Мекенжай</a>
     </nav>
-    <button class="order" id="cartOpen" type="button" aria-haspopup="dialog">Себет <span class="order__n" id="cartCount">0</span></button>
+    <div class="header__end">
+      <a class="lang" id="lang" href="ru/" hreflang="ru" lang="ru" aria-label="Русская версия">Рус</a>
+      <button class="order" id="cartOpen" type="button" aria-haspopup="dialog">Себет <span class="order__n" id="cartCount">0</span></button>
+    </div>
   </header>
 
   <main id="top">

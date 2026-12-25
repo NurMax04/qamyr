@@ -1,7 +1,9 @@
 // Себет: localStorage-та сақталады, тапсырыс WhatsApp хабарламасына айналады.
 import { PIZZAS, WHATSAPP, FREE_FROM, DELIVERY, money, priceOf } from './data.js';
+import { tr } from './i18n.js';
 
 const KEY = 'qamyr-cart', $ = (id) => document.getElementById(id);
+const pizzas = (n) => (n % 10 === 1 && n % 100 !== 11 ? 'пицца' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? 'пиццы' : 'пицц');
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
 
 export function initCart() {
@@ -11,12 +13,12 @@ export function initCart() {
   const render = () => {
     try { localStorage.setItem(KEY, JSON.stringify(items)); } catch { /* жеке режим */ }
     const n = items.reduce((s, i) => s + i.n, 0), sum = items.reduce((s, i) => s + priceOf(dish(i), i.size) * i.n, 0), free = sum >= FREE_FROM, total = sum + (free ? 0 : DELIVERY);
-    $('cartCount').textContent = n; $('cartOpen').setAttribute('aria-label', `Себет, ${n} пицца`);
+    $('cartCount').textContent = n; $('cartOpen').setAttribute('aria-label', tr(`Себет, ${n} пицца`, `Корзина, ${n} ${pizzas(n)}`));
     $('cartEmpty').hidden = n > 0; $('cartFoot').hidden = n === 0; list.hidden = n === 0;
     list.innerHTML = items.map((i, k) => `<li class="line"><div><p class="line__name">${dish(i).name}</p><p class="line__meta">${i.size} см, ${money(priceOf(dish(i), i.size))}</p></div>
-      <div class="qty"><button type="button" data-k="${k}" data-d="-1" aria-label="${dish(i).name}: біреуін алып тастау">−</button><b>${i.n}</b><button type="button" data-k="${k}" data-d="1" aria-label="${dish(i).name}: тағы біреу">+</button></div></li>`).join('');
-    $('cartSum').textContent = money(total); $('cartNote').textContent = free ? 'Жеткізу тегін.' : `Жеткізу ${money(DELIVERY)}. Тағы ${money(FREE_FROM - sum)} қоссаңыз, тегін.`;
-    const msg = ['Сәлем, Qamyr! Тапсырыс:', ...items.map((i) => `${dish(i).name}, ${i.size} см × ${i.n} = ${money(priceOf(dish(i), i.size) * i.n)}`), `Барлығы: ${money(total)}`, 'Мекенжайым: '].join('\n');
+      <div class="qty"><button type="button" data-k="${k}" data-d="-1" aria-label="${dish(i).name}: ${tr('біреуін алып тастау', 'убрать одну')}">−</button><b>${i.n}</b><button type="button" data-k="${k}" data-d="1" aria-label="${dish(i).name}: ${tr('тағы біреу', 'ещё одну')}">+</button></div></li>`).join('');
+    $('cartSum').textContent = money(total); $('cartNote').textContent = free ? tr('Жеткізу тегін.', 'Доставка бесплатная.') : tr(`Жеткізу ${money(DELIVERY)}. Тағы ${money(FREE_FROM - sum)} қоссаңыз, тегін.`, `Доставка ${money(DELIVERY)}. Добавьте ещё на ${money(FREE_FROM - sum)}, и привезём бесплатно.`);
+    const msg = [tr('Сәлем, Qamyr! Тапсырыс:', 'Здравствуйте, Qamyr! Заказ:'), ...items.map((i) => `${dish(i).name}, ${i.size} см × ${i.n} = ${money(priceOf(dish(i), i.size) * i.n)}`), `${tr('Барлығы', 'Итого')}: ${money(total)}`, tr('Мекенжайым: ', 'Мой адрес: ')].join('\n');
     $('cartSend').href = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}`;
   };
   const open = () => { dlg.showModal(); }, close = () => { dlg.classList.add('is-closing'); setTimeout(() => { dlg.classList.remove('is-closing'); dlg.close(); }, 220); };

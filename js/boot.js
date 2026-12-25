@@ -1,5 +1,6 @@
 // Бірінші экран. Мәтін, сурет пен мәзір бірден көрінеді; 3D (js/main.js) бет ашылып болған соң, фонда жүктеледі.
 import { initShop } from './shop.js';
+import { tr } from './i18n.js';
 
 const $ = (id) => document.getElementById(id), body = document.body, q = new URLSearchParams(location.search);
 history.scrollRestoration = 'manual';
@@ -17,11 +18,14 @@ function flatten(err) {
 }
 
 let going = null;
+/* тіл ауыстырғанда адам тұрған бөлімінде қалады */
+$('lang').addEventListener('click', (e) => { const at = ['places', 'crew', 'menu'].find((id) => $(id).getBoundingClientRect().top < innerHeight * .5); e.currentTarget.hash = at || ''; });
+
 const FILES = ['main', 'tier', 'bake', 'governor', 'story', 'menu', 'crew', 'scene/studio', 'scene/chunks', 'scene/chef', 'scene/acts', 'scene/materials', 'scene/bake', 'scene/pizza', 'scene/toppings', 'scene/props', 'scene/pour', 'scene/cars'];
 function start() {
   return going ||= (async () => {
-    for (const f of FILES) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = `js/${f}.js`; document.head.append(l); }
-    hint.innerHTML = 'Қамыр ашып жатыр <b>0%</b>'; const pct = hint.querySelector('b');
+    for (const f of FILES) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = new URL(`./${f}.js`, import.meta.url).href; document.head.append(l); }
+    hint.innerHTML = `${tr('Қамыр ашып жатыр', 'Тесто подходит')} <b>0%</b>`; const pct = hint.querySelector('b');
     const { start } = await import('./main.js'); await start(shop, (k) => { pct.textContent = Math.round(k * 100) + '%'; }); hint.textContent = idle;
   })().catch(flatten);
 }
@@ -39,7 +43,7 @@ const SOFT = /swiftshader|llvmpipe|basic render|software/i, WEAK = /intel(?!.*ar
 const touched = new Promise((ok) => { for (const e of ['pointerdown', 'touchstart', 'wheel', 'keydown', 'scroll']) addEventListener(e, ok, { once: true, passive: true }); });
 
 async function plan() {
-  if (location.protocol === 'file:') { hint.innerHTML = '3D үшін папкадағы <b>start.cmd</b> файлын екі рет басыңыз'; return; }
+  if (location.protocol === 'file:') { hint.innerHTML = tr('3D үшін папкадағы <b>start.cmd</b> файлын екі рет басыңыз', 'Для 3D дважды щёлкните файл <b>start.cmd</b> в папке'); return; }
   if (q.has('no3d')) return flatten();
   if (document.readyState !== 'complete') await Promise.race([touched, new Promise((r) => addEventListener('load', r, { once: true }))]);
   await Promise.race([touched, new Promise((r) => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : setTimeout(r, 300)))]);

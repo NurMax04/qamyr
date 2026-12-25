@@ -1,0 +1,178 @@
+<!doctype html>
+<!-- Бұл файлды қолмен өзгертпеңіз: index.html-ден _src/ru.py жасайды -->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Qamyr — пиццерия в Алматы. Три повара, одна пицца</title>
+  <meta name="description" content="Неаполитанская пицца: тесто зреет 48 часов, печётся 90 секунд при 450°. Привезём горячей по Алматы за 35 минут.">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="format-detection" content="telephone=no">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:title" content="Qamyr — три повара, одна пицца">
+  <meta property="og:description" content="Листайте вниз и испеките пиццу сами.">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="canonical" href="https://nurmax04.github.io/qamyr/ru/">
+  <link rel="alternate" hreflang="kk" href="https://nurmax04.github.io/qamyr/">
+  <link rel="alternate" hreflang="ru" href="https://nurmax04.github.io/qamyr/ru/">
+  <link rel="alternate" hreflang="x-default" href="https://nurmax04.github.io/qamyr/">
+
+  <link rel="preload" as="image" href="../assets/hero-m.webp" type="image/webp" media="(max-aspect-ratio: 21/20)" fetchpriority="high">
+  <link rel="preload" as="image" href="../assets/hero.webp" type="image/webp" media="not all and (max-aspect-ratio: 21/20)" fetchpriority="high">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="../css/fonts.css">
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="../css/header.css">
+  <link rel="stylesheet" href="../css/story.css">
+  <link rel="stylesheet" href="../css/menu.css">
+  <link rel="stylesheet" href="../css/crew.css">
+  <link rel="stylesheet" href="../css/places.css">
+  <link rel="stylesheet" href="../css/cart.css">
+
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js",
+      "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.13.0/index.js"
+    } }
+  </script>
+  <link rel="modulepreload" href="../js/shop.js">
+  <link rel="modulepreload" href="../js/cart.js">
+  <link rel="modulepreload" href="../js/data.js">
+  <link rel="modulepreload" href="../js/i18n.js">
+  <script type="module" src="../js/boot.js"></script>
+</head>
+<body>
+  <a class="skip" href="#menu">Сразу к меню</a>
+
+  <header class="header" id="header">
+    <a class="logo" href="#top" aria-label="Qamyr, главная страница">Qamyr</a>
+    <nav class="nav" aria-label="Основная">
+      <a href="#menu">Меню</a>
+      <a href="#crew">Повара</a>
+      <a href="#places">Адреса</a>
+    </nav>
+    <div class="header__end">
+      <a class="lang" id="lang" href="../" hreflang="kk" lang="kk" aria-label="Қазақша нұсқасы">Қаз</a>
+      <button class="order" id="cartOpen" type="button" aria-haspopup="dialog">Корзина <span class="order__n" id="cartCount">0</span></button>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="story" id="story" aria-label="Как готовится пицца">
+      <div class="pin" id="pin">
+      <div class="stage stage--back" id="stageBack">
+        <div class="beat beat--hero" data-beat="hero">
+          <h1 class="duo"><span>Три повара.</span> <em>Одна пицца.</em></h1>
+        </div>
+        <div class="beat" data-beat="dough"><h2 class="duo"><span>Тесто</span> <em>упало.</em></h2><p>48 часов подходило и не выдержало.</p></div>
+        <div class="beat" data-beat="flop"><h2 class="duo"><span>Нужна скалка?</span> <em>Есть Баке.</em></h2><p>Вкладывается в работу всем весом.</p></div>
+        <div class="beat" data-beat="sauce"><h2 class="duo"><span>Капелька</span> <em>соуса.</em></h2><p>Токаш заодно освоил сёрфинг.</p></div>
+        <div class="beat" data-beat="cheese"><h2 class="duo"><span>В Алматы снег.</span> <em>Местами сыр.</em></h2><p>До вечера ожидается моцарелла.</p></div>
+        <div class="beat" data-beat="pep"><h2 class="duo"><span>16 точно в цель.</span> <em>Одна в Баке.</em></h2><p>17 пепперони, 17 мишеней.</p></div>
+        <div class="beat" data-beat="dark"><h2 class="duo"><span>Ой.</span> <em>Свет погас.</em></h2></div>
+        <div class="beat" data-beat="fire"><h2 class="duo"><span>450 градусов.</span> <em>Бегите!</em></h2><p>Пицца остаётся, повара на выход.</p></div>
+        <div class="beat" data-beat="done"><h2 class="duo"><span>90 секунд.</span> <em>Готово.</em></h2><p>Бортик вздулся, как в Неаполе.</p></div>
+        <div class="beat" data-beat="basil"><h2 class="duo"><span>Базилик</span> <em>идёт на посадку.</em></h2><p>И Токаш вместе с ним.</p></div>
+        <div class="beat" data-beat="box"><h2 class="duo"><span>Коробка закрыта.</span> <em>Аппетит открыт.</em></h2></div>
+        <div class="beat" data-beat="run"><h2 class="duo"><span>Пока горячая,</span> <em>бежим.</em></h2><p>По Алматы за 35 минут.</p></div>
+        <div class="beat" data-beat="fin"><h2 class="duo"><span>Слов не хватает.</span> <em>Говорят руки.</em></h2></div>
+      </div>
+
+      <picture class="poster" id="poster">
+        <source media="(max-aspect-ratio: 21/20)" srcset="../assets/hero-m.webp" width="860" height="774">
+        <img src="../assets/hero.webp" width="1200" height="912" alt="Повара Айша, Баке и Токаш" fetchpriority="high">
+      </picture>
+      <canvas class="gl" id="gl" aria-hidden="true"></canvas>
+
+      <div class="stage stage--front is-hero" id="stageFront">
+        <a class="cta" id="heroCta" href="#menu">Смотреть меню</a>
+        <a class="cta cta--end" id="endCta" href="#menu">Смотреть меню</a>
+        <div class="steps" id="steps">
+          <p class="steps__hint" id="hint">Листайте и пеките</p>
+          <ol class="steps__list" id="stepsList">
+            <li><button type="button" data-i="0">Тесто</button></li>
+            <li><button type="button" data-i="1">Соус</button></li>
+            <li><button type="button" data-i="2">Сыр</button></li>
+            <li><button type="button" data-i="3">Пепперони</button></li>
+            <li><button type="button" data-i="4">Печь</button></li>
+            <li><button type="button" data-i="5">Базилик</button></li>
+            <li><button type="button" data-i="6">Коробка</button></li>
+            <li><button type="button" data-i="7">Доставка</button></li>
+          </ol>
+          <p class="steps__pct" id="stepsPct">0%</p>
+        </div>
+      </div>
+      </div>
+    </section>
+
+    <section class="menu" id="menu" aria-labelledby="menuTitle">
+      <h2 class="visually-hidden" id="menuTitle">Меню</h2>
+      <div class="menu__list" id="menuList" role="radiogroup" aria-label="Выбор пиццы"></div>
+      <div class="menu__view" id="menuView" aria-hidden="true"></div>
+      <div class="menu__info">
+        <p class="menu__desc" id="menuDesc" aria-live="polite"></p>
+        <div class="menu__buy">
+          <fieldset class="sizes" id="sizes"><legend class="visually-hidden">Размер</legend>
+            <label><input type="radio" name="size" value="25"><span>25 см</span></label>
+            <label><input type="radio" name="size" value="30" checked><span>30 см</span></label>
+            <label><input type="radio" name="size" value="40"><span>40 см</span></label>
+          </fieldset>
+          <button class="cta" id="addBtn" type="button"><span>В корзину</span> <b id="price"></b></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="crew" id="crew" aria-labelledby="crewTitle">
+      <h2 class="visually-hidden" id="crewTitle">Повара</h2>
+      <button class="mate mate--aisha" type="button" data-chef="aisha">
+        <span class="mate__name">Айша</span>
+        <span class="mate__text">Главная по соусу. Узнаёт помидоры по голосу.</span>
+      </button>
+      <button class="mate mate--bake" type="button" data-chef="bake">
+        <span class="mate__name">Баке</span>
+        <span class="mate__text">Отвечает за тесто. Мука к его усам не липнет: боится.</span>
+      </button>
+      <button class="mate mate--toqash" type="button" data-chef="toqash">
+        <span class="mate__name">Токаш</span>
+        <span class="mate__text">Ученик. Кладёт топпинг, половину съедает по дороге.</span>
+      </button>
+    </section>
+
+    <section class="places" id="places" aria-labelledby="placesTitle">
+      <h2 class="duo" id="placesTitle"><span>Найдёте нас</span> <em>по запаху.</em></h2>
+      <ul class="places__list">
+        <li class="place"><h3>Проспект Абая, 52</h3><p>4 минуты от метро «Абай»</p><p>10:00–00:00</p></li>
+        <li class="place"><h3>Кабанбай батыра, 164</h3><p>12 мест у окна</p><p>10:00–02:00</p></li>
+        <li class="place"><h3>Проспект Достык, 91</h3><p>Самый большой зал с открытой печью</p><p>09:00–00:00</p></li>
+      </ul>
+      <dl class="places__facts">
+        <div><dt>Доставка</dt><dd>35 минут, от 5 000 ₸ бесплатно</dd></div>
+        <div><dt>Телефон</dt><dd><a href="tel:+77000000000">+7 700 000 00 00</a></dd></div>
+      </dl>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p class="footer__word" aria-hidden="true">Qamyr</p>
+    <div class="footer__row">
+      <p>Не оставайтесь голодными.</p>
+      <nav aria-label="Нижняя"><a href="#top">Испечь ещё раз</a><a href="#menu">Меню</a><a href="#places">Адреса</a></nav>
+      <p>2026, Алматы</p>
+    </div>
+  </footer>
+
+  <dialog class="cart" id="cart" aria-labelledby="cartTitle">
+    <div class="cart__head"><h2 id="cartTitle">Корзина</h2><button class="cart__close" id="cartClose" type="button" aria-label="Закрыть корзину"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>
+    <ul class="cart__list" id="cartList"></ul>
+    <div class="cart__empty" id="cartEmpty"><p class="duo"><span>Корзина пуста.</span> <em>Живот тоже.</em></p><button class="cta" type="button" id="cartToMenu">Выбрать пиццу</button></div>
+    <div class="cart__foot" id="cartFoot">
+      <p class="cart__sum"><span>Итого</span> <b id="cartSum">0 ₸</b></p>
+      <p class="cart__note" id="cartNote"></p>
+      <a class="cta" id="cartSend" target="_blank" rel="noopener">Заказать в WhatsApp</a>
+    </div>
+  </dialog>
+
+  <noscript><p class="nojs">3D-повара на этом сайте работают на JavaScript. Заказать: +7 700 000 00 00</p></noscript>
+</body>
+</html>

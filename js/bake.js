@@ -10,5 +10,6 @@ export function bake(fn, args = [], { lane = 0, onProgress } = {}) {
     const id = ++n; wait.set(id, { ok, no, onP: onProgress, w, retry }); w.postMessage({ id, fn, args });
   });
 }
-export const url = (p) => new URL(p, document.baseURI).href;
+/** assets жолы сайттың түбірінен есептеледі: орысша бет ru/ папкасында тұр. */
+export const url = (p) => new URL('../' + p.replace(/^(\.\.\/)+/, ''), import.meta.url).href;
 export const closeWorkers = () => { for (const w of pool) w?.terminate(); pool.length = 0; };

@@ -4,6 +4,7 @@ import { geometry } from './chef.js';
 import { patchChef, Phys } from './materials.js';
 import { bake, url } from '../bake.js';
 import { LITE } from '../tier.js';
+import { tr } from '../i18n.js';
 import { noise } from './acts.js';
 import { blob } from './studio.js';
 
@@ -106,7 +107,7 @@ const LANES = {
 export class Traffic {
   constructor(make) {
     const g = this.g = new THREE.Group(); g.visible = false;
-    const nan = (text) => text(1024, 292, (c, w, h) => { c.fillStyle = '#7a3d12'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'italic 800 188px Piazzolla, serif'; c.fillText('Ыстық нан', w * .5, h * .42); c.font = '600 52px "Golos Text", sans-serif'; c.fillText('таңғы 6-дан', w * .5, h * .88); });
+    const nan = (text) => text(1024, 292, (c, w, h) => { c.fillStyle = '#7a3d12'; c.textAlign = 'center'; c.textBaseline = 'middle'; const [t, k] = tr(['Ыстық нан', 188], ['Горячий хлеб', 156]); c.font = `italic 800 ${k}px Piazzolla, serif`; c.fillText(t, w * .5, h * .42); c.font = '600 52px "Golos Text", sans-serif'; c.fillText(tr('таңғы 6-дан', 'с 6 утра'), w * .5, h * .88); });
     // [түрі, бояуы, баптауы, жолақ, жолақтағы орны (м)]
     const LIST = [
       ['sedan', '#f5b400', { taxi: true, check: true, num: '777 TAX' }, 'near', 0], ['hatch', '#cf2b1f', { num: '102 ALA' }, 'near', 11.5], ['hatch', '#1f8fa8', { num: '350 AST' }, 'near', 22.5],

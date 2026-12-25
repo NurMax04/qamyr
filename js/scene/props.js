@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { NOISE, noiseU, Phys } from './materials.js';
 import { LITE } from '../tier.js';
+import { tr } from '../i18n.js';
 import { rng, sst } from './pizza.js';
 
 const L2 = (a) => a.map((p) => new THREE.Vector2(...p));
@@ -68,13 +69,13 @@ export function pizzaBox(logoFont) {
     c.fillStyle = '#f9f5ee'; c.fillRect(0, 0, w, h); c.strokeStyle = red; c.lineWidth = 10; c.strokeRect(44, 44, w - 88, h - 88); c.lineWidth = 3; c.strokeRect(64, 64, w - 128, h - 128);
     c.fillStyle = red; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.save(); c.translate(w / 2, h * .47); c.rotate(-.10); c.font = `300px ${logoFont}`; c.fillText('Qamyr', 0, 0); c.restore();
-    c.font = '600 44px "Golos Text", sans-serif'; c.fillText('Абайлаңыз, ішінде ыстық бақыт', w / 2, h * .76);
+    c.font = '600 44px "Golos Text", sans-serif'; c.fillText(tr('Абайлаңыз, ішінде ыстық бақыт', 'Осторожно, внутри горячее счастье'), w / 2, h * .76);
   });
   // қақпақтың іші: ашылғанда көрермен оқиды
   const inside = print((c, w, h) => {
     c.fillStyle = '#d3a97b'; c.fillRect(0, 0, w, h); const r = rng(4); for (let i = 0; i < 5200; i++) { c.fillStyle = r() < .5 ? 'rgba(120,78,40,.07)' : 'rgba(255,236,205,.09)'; c.fillRect(r() * w, r() * h, 2 + r() * 16, 1.4); }
     c.fillStyle = red; c.textAlign = 'center'; c.textBaseline = 'middle'; c.save(); c.translate(w / 2, h * .33); c.rotate(-.07);
-    c.font = 'italic 800 218px Piazzolla, serif'; c.fillText('Ас', 0, -92); c.fillText('болсын!', 0, 92); c.restore();
+    const [a, b, k] = tr(['Ас', 'болсын!', 218], ['Приятного', 'аппетита!', 176]); c.font = `italic 800 ${k}px Piazzolla, serif`; c.fillText(a, 0, -k * .42); c.fillText(b, 0, k * .42); c.restore();
   });
   const side = print((c, w, h) => { c.fillStyle = '#f9f5ee'; c.fillRect(0, 0, w, h); c.fillStyle = red; const n = 24, s = w / n; for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) c.fillRect(i * s, h - s * (j + 1), s, s); }, 1024, 126);
   const add = (par, w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; par.add(o); return o; };

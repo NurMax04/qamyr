@@ -6,7 +6,10 @@
 .nav a { position: relative; padding: .5rem 0; }
 .nav a::after { content: ""; position: absolute; left: 0; right: 0; bottom: .2rem; height: .18em; border-radius: 9px; background: var(--red); transform: scaleX(0); transform-origin: left; transition: transform .3s var(--ease); }
 .nav a:hover::after { transform: scaleX(1); }
-.order { justify-self: end; display: inline-flex; align-items: center; gap: .6em; min-height: 2.75rem; }
+.header__end { justify-self: end; display: flex; align-items: center; gap: clamp(1rem, 2vw, 2rem); }
+.lang { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 .35rem; }
+.lang:hover { text-decoration: underline; text-underline-offset: .25em; text-decoration-thickness: .12em; }
+.order { display: inline-flex; align-items: center; gap: .6em; min-height: 2.75rem; }
 .order__n { display: inline-grid; place-items: center; min-width: 1.75em; height: 1.75em; padding: 0 .4em; border-radius: 99px; background: var(--red); color: #fff; font-variant-numeric: tabular-nums; }
 .order__n.is-pop { animation: pop .5s var(--ease); }
 @keyframes pop { 30% { transform: scale(1.5) rotate(-12deg); } }
